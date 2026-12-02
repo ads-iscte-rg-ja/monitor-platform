@@ -123,7 +123,8 @@ Utility
 ├── Availability
 │   ├── AV1 (H,H) Central em baixo 1 h → 0 registos perdidos, 0 duplicados
 │   ├── AV2 (H,M) Host deixa de responder → offline + alerta em ≤ timeout + 60 s, **mesmo com 1.000 hosts**
-│   └── AV3 (M,M) 4xx transitório ou chave corrigida → entrega retoma ≤5 min sem reiniciar o remote
+│   ├── AV3 (M,M) 4xx transitório ou chave corrigida → entrega retoma ≤5 min sem reiniciar o remote
+│   └── AV5 (H,M) Aplicação morre sem reportar (panic não recuperado, fatal error, SIGKILL) → evento no central ≤60 s; saída com Close → nenhum evento (ADR-0024)
 ├── Testability
 │   ├── TE1 (H,M) Push/PR → CI (lint, unit, integração, vulns) ≤10 min; falha bloqueia o merge
 │   ├── TE2 (M,M) Handlers testáveis com fakes; cobertura de handlers ≥60%
@@ -170,6 +171,11 @@ A escalabilidade é o bloco com mais cenários (H,H) e é por isso o eixo do roa
 | Fonte | Estímulo | Artefacto | Ambiente | Resposta | Medida |
 |---|---|---|---|---|---|
 | Falha de infraestrutura | central em baixo 1 h | remote + buffer SQLite | apps continuam a gerar logs | o remote guarda tudo e entrega quando o central volta | 0 perdas, 0 duplicados (verificado por E2E) |
+
+**AV5: aplicação morre sem reportar** (ADR-0024)
+| Fonte | Estímulo | Artefacto | Ambiente | Resposta | Medida |
+|---|---|---|---|---|---|
+| Aplicação monitorizada (com `Start`) | morre sem chamar `LogError`: *panic* não recuperado, `fatal error` do runtime ou `SIGKILL` | SDK + remote (`appwatch`) + buffer SQLite | operação normal, configuração por omissão (*lease* 10 s, verificação 5 s, envio 10 s) | o remote deteta a morte e gera `app_crash` (PANIC, com *stack trace*) ou `app_lost` (CRITICAL), entregue como qualquer log | evento no central ≤60 s; exatamente 1 evento por morte; 0 eventos numa saída com `Close` (verificado por E2E) |
 
 **Origem dos números:** 1.000 hosts é a escala-alvo escolhida. Os 30 s vêm do intervalo atual do remote.
 Os 300 ms são folgados para um POST assíncrono e servem de sinal de saturação. Os 15 min obrigam a absorver ≈435 k linhas a

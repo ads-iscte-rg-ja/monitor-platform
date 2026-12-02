@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Testes ponta a ponta do Monitor (ADR-0012): caminho feliz, AV1, MN1 e SE1.
+"""Testes ponta a ponta do Monitor (ADR-0012): caminho feliz, AV1, MN1, AV5 e SE1.
 
 Constrói o sistema a partir dos repositórios irmãos (compose.yaml), provisiona os hosts,
 gera logs com o hello-world (SDK), provoca as falhas e verifica o estado nos dois lados:
@@ -44,6 +44,10 @@ INTERVALO_ESTATISTICAS = 5.0
 # internal/collect/machinestatus.go); a estatística seguinte, com a fotografia, sai logo a seguir.
 AMOSTRAGEM_CPU = 1.0
 MARGEM_OBSERVACAO = 1.0  # o condutor observa os dois lados a cada 0,25 s, mais o custo do docker exec
+# AV5 (ADR-0024): uma morte sem reporte chega ao central em ≤ 60 s. Com o hello-world noutro
+# contentor, o remote não vê o PID: o crash conta quando o ficheiro estabiliza (1 s) e o kill
+# quando o lease expira (3 × 10 s), mais a verificação (5 s) e o envio (ERROR_POST_INTERVAL).
+LIMITE_AV5 = 60.0
 REPOSITORIOS = ["monitor-api", "monitor-central", "monitor-remote", "monitor-go-sdk", "monitor-hello-world", "monitor-platform"]
 
 
@@ -322,6 +326,42 @@ def cenario_mn1(hosts: dict[str, int]) -> Cenario:
     return c
 
 
+def eventos_de_morte(host_id: int) -> dict[str, list[str]]:
+    """Os eventos do ADR-0024 do hello-world no central, por tipo: os níveis, um por evento."""
+    eventos: dict[str, list[str]] = {"app_crash": [], "app_lost": []}
+    for tipo, nivel in psql(f"""SELECT metadata->>'kind', level FROM error_logs WHERE host_id={host_id}
+ AND app_name='hello-world' AND metadata->>'kind' IN ('app_crash','app_lost') ORDER BY id"""):
+        eventos[tipo].append(nivel)
+    return eventos
+
+
+def cenario_av5(hosts: dict[str, int]) -> Cenario:
+    c = Cenario("AV5", "o hello-world morre sem reportar: panic não recuperado (crash) e SIGKILL (kill)",
+                limite=f"cada morte chega ao central em ≤ {LIMITE_AV5:.0f} s, com 1 só evento (PANIC app_crash, "
+                       "CRITICAL app_lost); 0 eventos das execuções que terminaram com Close")
+    host = hosts["principal"]
+    medido: dict = {}
+    for cenario, tipo, nivel in (("crash", "app_crash", "PANIC"), ("kill", "app_lost", "CRITICAL")):
+        antes = len(eventos_de_morte(host)[tipo])
+        inicio = time.monotonic()
+        # O processo morre: o código de saída diferente de 0 é o estímulo, não uma falha.
+        compose("run", "--rm", "--no-deps", "hello-world", "-scenario", cenario, verificar=False)
+        esperar(lambda: len(eventos_de_morte(host)[tipo]) > antes, LIMITE_AV5 + 30, f"o central recebe {tipo}")
+        medido[cenario] = {"detecao_s": round(time.monotonic() - inicio, 1)}
+    # Depois do kill passaram mais de 3 leases desde todas as execuções anteriores do hello-world
+    # (todas com Close): um falso positivo já teria chegado.
+    eventos = eventos_de_morte(host)
+    estados = dict(sqlite("remote", "SELECT state, COUNT(*) FROM app_instances GROUP BY state"))
+    medido["eventos_no_central"] = eventos
+    medido["instancias_no_buffer"] = {estado: int(n) for estado, n in estados.items()}
+    c.medido = medido
+    c.passa = (eventos == {"app_crash": ["PANIC"], "app_lost": ["CRITICAL"]}
+               and all(medido[m]["detecao_s"] <= LIMITE_AV5 for m in ("crash", "kill"))
+               and medido["instancias_no_buffer"].get("crashed") == 1 and medido["instancias_no_buffer"].get("lost") == 1
+               and "running" not in medido["instancias_no_buffer"])
+    return c
+
+
 def cenario_se1(hosts: dict[str, int], caso: str, chave: str, n: int) -> Cenario:
     c = Cenario(f"SE1-{caso}", f"remote com uma chave {caso}: {n} logs no buffer",
                 limite="UNAUTHENTICATED e pausa; 0 linhas no central; registos intactos e pendentes no buffer")
@@ -371,6 +411,7 @@ def correr(args) -> int:
             ("feliz", lambda: cenario_feliz(hosts, args.n)),
             ("AV1", lambda: cenario_av1(hosts, args.n, args.paragem)),
             ("MN1", lambda: cenario_mn1(hosts)),
+            ("AV5", lambda: cenario_av5(hosts)),
             ("SE1-inválida", lambda: cenario_se1(hosts, "inválida", CHAVES.invalida, 2 * NIVEIS)),
             ("SE1-revogada", lambda: cenario_se1(hosts, "revogada", CHAVES.revogada, 2 * NIVEIS)),
         ]
