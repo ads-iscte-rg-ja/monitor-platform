@@ -20,6 +20,9 @@ loadtest/results/
 e2e/.estado/
 e2e/resultados/
 
+# Conformidade dos SDKs: resultados brutos de cada execução
+conformance/resultados/
+
 # IDE / SO
 .idea/
 .vscode/

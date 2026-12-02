@@ -29,9 +29,12 @@ x-remote: &remote
     CENTRAL_GRPC_URL: https://nginx:3334
     SSL_CERT_FILE: /certs/ca.crt
     SQLITE_PATH: /data/buffer.db
+    # A API do agente para os SDKs (ADR-0026), no volume que o hello-world também monta.
+    AGENT_SOCKET: /data/agent.sock
     COLLECTION_INTERVAL: 5s
     STATS_POST_INTERVAL: 5s
     ERROR_POST_INTERVAL: 2s
+    APP_WATCH_INTERVAL: 5s
     DISK_PATH: /
     BUFFER_CHECK_INTERVAL: 10s
   volumes:
@@ -43,6 +46,9 @@ x-hello-world: &hello-world
     dockerfile: ../monitor-platform/e2e/hello-world.Dockerfile
   profiles: [aplicacao]
   restart: "no"
+  # O hello-world não pode ser o PID 1: o kernel ignora um SIGKILL que o init do namespace
+  # envia a si próprio, e o cenário kill de AV5 (ADR-0024) ficava pendurado.
+  init: true
 
 services:
   postgres:

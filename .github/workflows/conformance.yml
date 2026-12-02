@@ -1,0 +1,54 @@
+# Conformidade dos SDKs (ADR-0026): cada SDK, conduzido pelo seu driver, contra um monitor-remote
+# real construído a partir do main. Corre todas as noites, à mão e quando a bateria muda; um SDK
+# novo acrescenta-se à matriz.
+name: conformance
+
+on:
+  schedule:
+    - cron: "47 3 * * *" # 03:47 UTC, depois do e2e
+  workflow_dispatch:
+  pull_request:
+    paths: ["conformance/**", ".github/workflows/conformance.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  conformidade:
+    name: Conformidade (${{ matrix.sdk }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sdk: go
+            repositorio: monitor-go-sdk
+            compilar: go build -o "$RUNNER_TEMP/driver" ./conformance/driver
+    steps:
+      # Os repositórios lado a lado, com um go.work: o remote e o SDK usam o monitor-api do main.
+      - uses: actions/checkout@v7
+        with: {path: monitor-platform}
+      - uses: actions/checkout@v7
+        with: {repository: ads-iscte-rg-ja/monitor-api, path: monitor-api}
+      - uses: actions/checkout@v7
+        with: {repository: ads-iscte-rg-ja/monitor-remote, path: monitor-remote}
+      - uses: actions/checkout@v7
+        with: {repository: "ads-iscte-rg-ja/${{ matrix.repositorio }}", path: "${{ matrix.repositorio }}"}
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: monitor-remote/go.mod
+      - name: go.work
+        run: monitor-platform/scripts/go-work.sh
+      - name: Compilar o driver
+        working-directory: ${{ matrix.repositorio }}
+        run: ${{ matrix.compilar }}
+      - name: Correr as regras
+        run: monitor-platform/conformance/conformar.py --driver "$RUNNER_TEMP/driver"
+      - name: Guardar resultados
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: conformidade-${{ matrix.sdk }}
+          path: monitor-platform/conformance/resultados/
+          if-no-files-found: warn

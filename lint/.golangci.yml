@@ -170,6 +170,26 @@ linters:
               desc: "a recolha não envia; o sender envia"
             - pkg: monitor-remote/internal/sender
               desc: "a recolha não envia; o sender envia"
+        remote-appwatch:
+          # Deteção de falhas das aplicações (ADR-0024): produtor do pipeline, como a recolha.
+          list-mode: lax
+          files: ["**/internal/appwatch/**"]
+          deny:
+            - pkg: monitor-remote/internal/requests
+              desc: "o watcher só escreve no buffer; o sender envia"
+            - pkg: monitor-remote/internal/sender
+              desc: "o watcher só escreve no buffer; o sender envia"
+        remote-agentapi:
+          # API local para os SDKs (ADR-0026): entrada do pipeline, só escreve no buffer.
+          list-mode: lax
+          files: ["**/internal/agentapi/**", "!$test"]
+          deny:
+            - pkg: monitor-remote/internal/requests
+              desc: "a API dos SDKs só escreve no buffer; o sender envia"
+            - pkg: monitor-remote/internal/sender
+              desc: "a API dos SDKs só escreve no buffer; o sender envia"
+            - pkg: monitor-remote/internal/database
+              desc: "a API dos SDKs usa o repositório, não abre a base de dados"
         remote-validation:
           list-mode: lax
           files: ["**/internal/validation/**"]
