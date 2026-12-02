@@ -44,9 +44,10 @@ Tabela~\ref{tab:niveis-teste} diz onde se verifica cada cenário.
     Nível & O que exercita & Cenários \\
     \midrule
     Unitário & uma unidade da vista de módulos, com \emph{fakes} das interfaces (\dec{14}) & \cen{TE2}, \cen{TE3}, \cen{MO1}, \cen{MO2}, \cen{AV3}, \cen{AV4}, \cen{MN2} \\
-    Integração & as interfaces entre elementos: os repositórios num PostgreSQL real, o contrato (\texttt{buf}), o SDK contra o esquema do remote & \cen{AV2}, \cen{SC3} (liderança), \cen{SE1}, \cen{SE3}, \cen{MO2} \\
+    Integração & as interfaces entre elementos: os repositórios num PostgreSQL real, os contratos (\texttt{buf}), a API do agente num \emph{socket} real, o SDK contra um agente falso que segue o contrato & \cen{AV2}, \cen{SC3} (liderança), \cen{SE1}, \cen{SE3}, \cen{MO2} \\
     Aceitação de QA: carga & o sistema inteiro sob carga, com os limites de recursos (k6) & \cen{SC1}--\cen{SC5}, \cen{IO1} \\
-    Aceitação de QA: ponta a ponta & remote, SDK, nginx com TLS e central reais em Compose & \cen{AV1}, \cen{MN1}, \cen{SE1} \\
+    Aceitação de QA: ponta a ponta & remote, SDK, nginx com TLS e central reais em Compose & \cen{AV1}, \cen{AV5}, \cen{MN1}, \cen{SE1} \\
+    Aceitação de QA: conformidade & cada SDK, pelo seu \emph{driver}, contra um remote real & \cen{IO2}, \cen{AV5} \\
     Inspeção & \emph{checklist}, regras estáticas, experiência controlada & \cen{SE2} (ASVS), \cen{MO3}, camadas (\texttt{depguard}) \\
     \bottomrule
   \end{tabularx}
@@ -261,7 +262,23 @@ terceira correu o \texttt{e2e.yml} no GitHub sobre o \texttt{main} de todos os r
 \emph{host} e identificador de origem); o que o teste prova é que o remote não cria identificadores novos ao repetir
 um envio e que não marca como entregue nada que o central não tenha gravado. \cen{AV1} cumpre-se.
 
-\subsection{Manutenção, testabilidade e interoperabilidade: MO1--MO3, TE2, TE3, IO1 e métricas de código}
+Desde o ADR-0026 os logs do E2E entram pela API do agente, e o cenário voltou a passar (02/12: 50 logs gerados
+durante a falha, 100 entregues, 0 perdidos, 0 duplicados). A revisão do SDK encontrou uma ameaça a \cen{AV1} que
+nenhum teste cobria: um só log com texto que não é UTF-8 bloqueava toda a entrega de logs, porque o gRPC não o
+consegue serializar e o remote repetia o lote para sempre (0 enviados em 3 ciclos). Passou a ir para quarentena, e a
+API do agente recusa-o à entrada (secção~\ref{sec:sdk}).
+
+\paragraph{\cen{AV5}: uma aplicação morre sem reportar.}
+No E2E, o hello-world morre de duas formas, sem chamar o SDK: um \emph{panic} numa \emph{goroutine} e um
+\texttt{SIGKILL} a si próprio. Corre num contentor à parte, por isso o agente não vê o seu PID e o \texttt{kill} só
+se deteta pelo \emph{lease} (3 × 10~s). O crash chegou ao central em 3,5 a 5,1~s, como PANIC \texttt{app\_crash}
+com o \emph{stack trace}, e o \texttt{kill} em 33,9 a 36,1~s, como CRITICAL \texttt{app\_lost}, em três execuções.
+Houve um evento por morte, e nenhum das execuções que terminaram com \texttt{Close}. Na bateria de
+conformidade, com o PID visível, as duas mortes detetam-se em 1~s (regras C10 e C11). Um \texttt{fatal error} do
+\emph{runtime} (que o \texttt{recover} não apanha) também é reportado, mas o \emph{runtime} escreve a sua linha de
+título só no \texttt{stderr}: o evento leva o \emph{stack trace}, não o título. \cen{AV5} cumpre-se.
+
+\subsection{Manutenção, testabilidade e interoperabilidade: MO1--MO3, TE2, TE3, IO1, IO2 e métricas de código}
 \label{sec:mo1}
 
 \paragraph{\cen{MO1}: uma métrica de alerta nova.}
@@ -311,7 +328,7 @@ respetivo. No remote, as duas validações do endereço passaram a uma. \cen{MO2
     \midrule
     central & 5 & 1 & \texttt{CHECK} do SQL, \emph{protobuf}, SQL das métricas \\
     remote & 1 & 1 & \texttt{CHECK} do \emph{buffer}, \emph{protobuf} \\
-    SDK & 1 (privada) & 1 (exportada) & \texttt{CHECK} do \emph{buffer} \\
+    SDK & 1 (privada) & 1 (exportada) & \texttt{enum} do contrato do agente (ADR-0026) \\
     hello-world & 1 & 0 & usa a do SDK \\
     \bottomrule
   \end{tabular}
@@ -333,6 +350,16 @@ agente tem 101 linhas. Confirmou 73\,229 registos em \cen{SC4} (iteração~6) e 
 gravados, sem duplicados. \cen{IO1} cumpre-se, com dois limites: a durabilidade local cabe a cada agente, e o agente
 é da mesma equipa que escreveu o contrato.
 
+\paragraph{\cen{IO2}: um SDK noutra linguagem.}
+Um SDK fala com o agente só pelo \texttt{agent.proto} (ADR-0026) e prova o comportamento que o contrato exige com
+a bateria de conformidade: 13 regras, cada uma num remote real e novo, com o SDK conduzido por um \emph{driver} que
+recebe comandos em JSON. As regras cobrem o registo, a gravação fiel, a ordem, a recusa do que é inválido, o
+\texttt{Close}, o remote a reiniciar, em baixo no arranque ou parado mais de 3 \emph{leases}, a fila cheia, o
+\emph{lease}, o crash e a saída sem \texttt{Close}. O SDK Go passou as 13 em todas as execuções depois das correções, locais e no GitHub; com o remote
+a reiniciar, a fila foi entregue 0,6~s depois de ele voltar, uma vez e pela ordem. Antes de passar, a bateria
+encontrou dois defeitos (secção~\ref{sec:tradeoffs-observados}). \cen{IO2} cumpre-se com um limite que importa:
+só há um SDK, o de referência, e a bateria ainda não foi usada por uma equipa que não a escreveu.
+
 \paragraph{\cen{TE1}: integração contínua.}
 Nos últimos 20 \emph{runs} de cada repositório (21/11), o CI demorou em mediana entre 89~s (\texttt{monitor-api})
 e 141~s (\texttt{monitor-central}), e no máximo 401~s (alvo: 10~minutos). Uma falha bloqueia o \emph{merge}, e
@@ -343,8 +370,14 @@ do gRPC, de \dec{4} e de \dec{5}--\dec{6} por cobertura nova abaixo de 80\,\%; n
 \paragraph{\cen{TE2} e \cen{TE3}: \emph{handlers} e tempo.}
 Com \dec{14}, a cobertura unitária dos \emph{handlers} passou de 9,5\,\% para 95,6\,\% (alvo $\ge$ 60\,\%), em testes de
 0,2~s sem base de dados. Os \texttt{time.Sleep} nos testes passaram de 1 para 0. O resumo diário é testado em seis
-casos com relógio e fuso controlados (antes, às e depois das 9~h, fim do mês, mudança de hora, outro fuso).
-\cen{TE2} e \cen{TE3} cumprem-se.
+casos com relógio e fuso controlados (antes, às e depois das 9~h, fim do mês, mudança de hora, outro fuso). O SDK
+v0.3.0 também recebe o relógio: os testes do \emph{lease} e das novas tentativas avançam um relógio falso e esperam
+pelas respostas do agente falso, em vez de dormir, e a suite passou de 10,7 para 2,2~s. \cen{TE2} e \cen{TE3}
+cumprem-se.
+
+A Tabela~\ref{tab:metricas-antes-depois} compara a \emph{baseline} com o código entregue (iteração~8, depois dos
+ADR-0024 a 0026). A cobertura do SDK inclui o \emph{driver} de conformidade, uma ferramenta de teste sem testes
+próprios; o pacote do SDK tem 94\,\%.
 
 \gerado{metricas-codigo-antes-depois.tex}
 
@@ -404,9 +437,9 @@ aceite e um gatilho no ADR-0016 (avaliação completa em \texttt{docs/seguranca/
 \subsection{Resumo dos cenários}
 \label{sec:resumo-cenarios}
 
-A Tabela~\ref{tab:resumo-cenarios} junta os 21 cenários do capítulo~\ref{sec:requisitos}, com a medida-alvo, o
+A Tabela~\ref{tab:resumo-cenarios} junta os 23 cenários do capítulo~\ref{sec:requisitos}, com a medida-alvo, o
 valor medido e o veredicto. Os valores de carga são os da medição final (iteração~7); os restantes, das
-medições indicadas em cada secção. Cumprem-se 20; \cen{SC3} cumpre-se na coordenação e não no débito, pela razão
+medições indicadas em cada secção. Cumprem-se 22; \cen{SC3} cumpre-se na coordenação e não no débito, pela razão
 da secção~\ref{sec:aval-sc3}.
 
 \begin{table}[htbp]
@@ -427,6 +460,7 @@ da secção~\ref{sec:aval-sc3}.
     \cen{AV2} & alerta em $\le$ \emph{timeout} + 60~s com 1\,000 \emph{hosts} & 50,4~s além do limiar & \Sim \\
     \cen{AV3} & retoma em $\le$ 5~min sem reiniciar & aos 5~min, sem reinício & \Sim \\
     \cen{AV4} & \emph{buffer} $\le$ limite; só INFO e WARN perdidos, contados & 0,88 de 1~MiB; 0 ERROR e 0 WARN perdidos; 11\,500 INFO contados & \Sim \\
+    \cen{AV5} & morte sem reporte no central em $\le$ 60~s; 1 evento por morte; 0 numa saída limpa & crash 3,5--5,1~s; \texttt{kill} 33,9--36,1~s; 1 por morte; 0 & \Sim \\
     \addlinespace
     \cen{MO1} & $\le$ 1 pessoa-dia; $\le$ 3 ficheiros Go e 1 migração & 3 ficheiros Go (1 da métrica) e 1 migração & \Sim \\
     \cen{MO2} & 1 sítio por repositório; divergência apanhada por teste & 1 por repositório; 2 divergências, 2 apanhadas & \Sim \\
@@ -434,7 +468,7 @@ da secção~\ref{sec:aval-sc3}.
     \addlinespace
     \cen{TE1} & CI em $\le$ 10~min; uma falha bloqueia o \emph{merge} & mediana 89 a 141~s, máximo 401~s; bloqueou 3 PR & \Sim \\
     \cen{TE2} & cobertura dos \emph{handlers} $\ge$ 60\,\% & 95,6\,\% & \Sim \\
-    \cen{TE3} & lógica temporal sem esperas & 0 \texttt{time.Sleep} nos testes & \Sim \\
+    \cen{TE3} & lógica temporal sem esperas & 0 \texttt{time.Sleep} nos testes; relógio injetado no central, no remote e no SDK & \Sim \\
     \addlinespace
     \cen{MN1} & quarentena visível em $\le$ 1 ciclo & no máximo 6,03~s, para um limite de 7~s & \Sim \\
     \cen{MN2} & \texttt{/health/ready} falha em $\le$ 2 intervalos & 503 logo após 2 intervalos & \Sim \\
@@ -444,6 +478,7 @@ da secção~\ref{sec:aval-sc3}.
     \cen{SE3} & \emph{probe} para \emph{loopback} ou metadados recusada & 14 de 14 endereços recusados & \Sim \\
     \addlinespace
     \cen{IO1} & agente noutra linguagem só com o contrato & agente k6 em JavaScript; 0 perdas e 0 duplicados & \Sim \\
+    \cen{IO2} & SDK noutra linguagem só com o contrato do agente & SDK Go de referência: 13/13 regras, locais e no GitHub & \Sim \\
     \bottomrule
   \end{tabularx}
   \par\smallskip\footnotesize \Sim{} cumpre-se; \Parc{} cumpre-se em parte.

@@ -19,9 +19,9 @@ Durante o trabalho surgiram mais dois: \texttt{monitor-api}, com o contrato de i
     \midrule
     \repo{monitor-central} & servidor central com PostgreSQL: ingestão autenticada, alertas e emails, verificação da disponibilidade das aplicações (\emph{probes}) e \emph{dashboard} \\
     \repo{monitor-remote} & agente de cada \emph{host}: recolhe métricas, guarda-as num \emph{buffer} SQLite e entrega-as em lotes, com novas tentativas e quarentena de registos inválidos \\
-    \repo{monitor-go-sdk} & biblioteca mínima com que as aplicações registam erros no \emph{buffer} do agente, sem credenciais nem rede \\
+    \repo{monitor-go-sdk} & biblioteca mínima com que as aplicações registam erros no agente do seu \emph{host}, por uma API local, sem credenciais nem rede \\
     \repo{monitor-hello-world} & aplicação de exemplo \\
-    \repo{monitor-api} & contrato de ingestão gRPC, versionado (novo) \\
+    \repo{monitor-api} & contratos gRPC versionados: a ingestão e a API local do agente (novo) \\
     \repo{monitor-platform} & CI partilhado, testes de carga, medições, ADR e relatório (novo) \\
     \bottomrule
   \end{tabularx}
@@ -60,7 +60,7 @@ A equipa escolheu três prioridades:
 \begin{enumerate}
   \item \textbf{métricas de qualidade}: medir antes de mudar, com métricas escolhidas por GQM e recolhidas
         automaticamente, para avaliar cada decisão com números;
-  \item \textbf{escalabilidade} (G3): 1\,000 \emph{hosts} implementados e medidos; 10\,000 ou mais como plano de
+  \item \textbf{escalabilidade} (G3): 1\,000 \emph{hosts} simulados e medidos; 10\,000 ou mais como plano de
         evolução com gatilhos medíveis;
   \item \textbf{manutenção} (G4): reduzir o custo de mudança onde se concentra, e demonstrá-lo (\cen{MO1}).
 \end{enumerate}

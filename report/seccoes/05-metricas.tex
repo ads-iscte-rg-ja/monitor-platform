@@ -63,12 +63,11 @@ mede-se numa amostra (os \emph{services} do central), na avaliação final (sec�
 
 \paragraph{Uma métrica prevista que se revelou inútil.}
 O plano previa o \emph{technical debt ratio} do SonarQube Cloud ($\le 5\,\%$) para ``a dívida técnica está
-controlada?''. Na \emph{baseline} deu 0,0\,\% nos quatro repositórios, apesar de 66 \emph{issues} de lint e de complexidade
-cognitiva até 46. O rácio divide o tempo de correção dos \emph{code smells} detetados pelo custo de escrever o código
-(30 minutos por linha): no central, 5 minutos contra cerca de 3\,400 horas, quando passar de A a B exigiria perto de
-170 horas, que as poucas regras para Go nunca acumulam. Reflete a cobertura das regras, não o código; foi retirado,
-e a pergunta passa às métricas de modificabilidade e testabilidade, que a \emph{baseline} mostrou sensíveis aos problemas
-reais.
+controlada?''. Na \emph{baseline} deu 0,0\,\% nos quatro repositórios, apesar de 66 \emph{issues} de lint só no
+central e de complexidade cognitiva até 46: o rácio divide o tempo de correção dos \emph{code smells} detetados (no
+central, 5 minutos) pelo custo estimado de escrever o código (cerca de 3\,400 horas), e as poucas regras para Go
+nunca o fazem subir. Mede a cobertura das regras, não o código; foi retirado, a favor das métricas de
+modificabilidade e testabilidade.
 
 \subsection{Ferramentas e alternativas}
 \label{sec:ferramentas}
@@ -164,8 +163,9 @@ de que o código gerado corresponde ao \texttt{.proto}: uma divergência no prot
 \paragraph{Dependências tornadas explícitas.}
 Os testes do SDK e do hello-world usam o esquema do \emph{buffer}, que pertence ao remote. Localmente funcionava
 por os repositórios estarem lado a lado; no CI, o remote passou a ser clonado explicitamente
-(\texttt{sibling-repos}). Uma alteração incompatível no remote só é apanhada no CI seguinte do SDK (limitação
-conhecida).
+(\texttt{sibling-repos}). Uma alteração incompatível no remote só era apanhada no CI seguinte do SDK. A limitação
+desapareceu com a API local do agente (secção~\ref{sec:sdk}): o SDK e o hello-world já não dependem do remote, só do
+contrato publicado, e o comportamento conjunto prova-se pela bateria de conformidade, que corre todas as noites.
 
 \subsection{\emph{Baseline}}
 \label{sec:baseline}
@@ -221,8 +221,7 @@ O govulncheck só reporta vulnerabilidades em funções \textbf{chamadas}, e mes
 no remote e uma em cada um dos outros. Todas exceto duas vêm da biblioteca padrão: os \texttt{go.mod}, o CI e a
 imagem de produção usavam Go~1.25, já sem suporte (o Go só suporta as duas versões mais recentes, 1.26 e 1.27), e
 parte das correções só saiu na 1.26. A correção, primeira ação da iteração~1, foi \texttt{toolchain go1.27.4} nos
-quatro módulos e na imagem. As outras duas, em \texttt{golang.org/x/text}, resolvem-se com a v0.41.0. Nada disto era
-visível sem uma ferramenta.
+quatro módulos e na imagem. As outras duas, em \texttt{golang.org/x/text}, resolvem-se com a v0.41.0.
 
 \paragraph{Acoplamento.}
 Com as métricas de Martin~\cite{martin2002} (Tabelas~\ref{tab:baseline-acoplamento-central}
@@ -264,7 +263,8 @@ segurança por oito \emph{issues}, triadas na Tabela~\ref{tab:baseline-sonar}.
   \end{tabularx}
 \end{table}
 
-Quatro dos oito estão fora do alcance das ferramentas de Go, e um é real. O \emph{rating} é dado pelo pior
+Quatro dos oito estão fora do alcance das ferramentas de Go, e três são reais, mas só um com efeito (o
+\emph{script} de CDN). O \emph{rating} é dado pelo pior
 \emph{issue}, aqui um falso positivo: sem triagem sobrestima o risco, por isso o relatório usa os \emph{issues}
 triados.
 

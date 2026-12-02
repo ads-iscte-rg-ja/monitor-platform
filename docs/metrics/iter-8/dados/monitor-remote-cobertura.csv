@@ -1,0 +1,13 @@
+pacote,statements,cobertos_unit,pct_unit
+cmd/agent,99,0,0.0
+cmd/seed/main,6,0,0.0
+internal/agentapi,105,98,93.3
+internal/appwatch,119,110,92.4
+internal/bufferlimit,17,17,100.0
+internal/collect,13,9,69.2
+internal/config,91,87,95.6
+internal/database,63,46,73.0
+internal/repository,410,317,77.3
+internal/requests,117,104,88.9
+internal/sender,275,250,90.9
+internal/validation,72,63,87.5

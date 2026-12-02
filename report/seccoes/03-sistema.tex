@@ -1,4 +1,4 @@
-\section{O sistema Monitor: arquitetura atual}
+\section{O sistema Monitor: arquitetura inicial}
 \label{sec:sistema}
 
 Este capítulo descreve o sistema no início (iteração~0), numa vista por categoria de estruturas. Sem documentação de
@@ -68,7 +68,8 @@ As camadas eram só convenção; passaram a regras \texttt{depguard} verificadas
 (secção~\ref{sec:pipeline}), e a violação da figura foi corrigida na iteração~1.
 
 A dependência mais importante não é um \emph{import}: o SDK escreve nas tabelas do \emph{buffer}, cujo esquema
-pertence ao remote (Shared-Data), e por isso verifica-se por testes (secção~\ref{sec:pipeline}).
+pertence ao remote (Shared-Data), e por isso verifica-se por testes (secção~\ref{sec:pipeline}). No fim do trabalho
+deu lugar a uma API local do agente, com um contrato versionado (secção~\ref{sec:sdk}).
 
 \subsection{Vista de componentes e conectores}
 
@@ -156,7 +157,7 @@ capítulo~\ref{sec:decisoes} trata.
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Principais lacunas da arquitetura atual}
+  \caption{Principais lacunas da arquitetura inicial}
   \label{tab:lacunas}
   \begin{tabularx}{\linewidth}{lY}
     \toprule

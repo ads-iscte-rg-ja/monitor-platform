@@ -16,15 +16,17 @@ arquitetura dos dados (registo e recibo na mesma transação), fatores organizac
 operação (Docker Compose, sem orquestrador). O sistema é \textbf{distribuído}, com duas unidades de
 \emph{deployment}, cada uma com o seu estilo:
 \begin{itemize}
-\item o \textbf{agente} é um \emph{pipeline} com um \emph{pipe} persistente: a recolha e o SDK produzem, o
-\emph{buffer} SQLite guarda, os \emph{workers} de envio consomem (ADR-0020, ADR-0021);
+\item o \textbf{agente} é um \emph{pipeline} com um \emph{pipe} persistente: a recolha, a API local dos SDKs e a
+vigilância das aplicações produzem, o \emph{buffer} SQLite guarda, os \emph{workers} de envio consomem (ADR-0020,
+ADR-0024, ADR-0026);
 \item o \textbf{central} é um monólito em camadas (partição técnica, \emph{jobs} no mesmo processo, interface em
 \emph{templates}), replicado sobre uma base de dados partilhada (\dec{8}, ADR-0018); o \texttt{APP\_ROLE} já separa
 quem serve pedidos de quem corre \emph{jobs};
 \item os \textbf{alertas são um microkernel}: um avaliador genérico e as métricas como \emph{plug-ins} de um registo
 (\dec{13}), com partição por domínio onde mais importa (\cen{MO1});
 \item a comunicação é \textbf{síncrona por pedido} entre o agente e o central (gRPC), mas \textbf{assíncrona para a
-aplicação}, que só escreve no \emph{buffer} local.
+aplicação}, que só fala com o agente do seu \emph{host}, por gRPC num \emph{socket} Unix, e nunca espera pela rede
+(ADR-0026). O \emph{buffer} é interno ao agente.
 \end{itemize}
 A Figura~\ref{fig:cc-final} junta as vistas finais de componentes e conectores e de alocação, e a
 Figura~\ref{fig:seq-entrega} mostra o comportamento no caminho crítico, a entrega de um lote.
@@ -36,13 +38,13 @@ Figura~\ref{fig:seq-entrega} mostra o comportamento no caminho crítico, a entre
   pt/.style={circle, draw=mau, text=mau, font=\scriptsize\bfseries, fill=white, inner sep=1pt, minimum size=4mm}]
   % host monitorizado
   \node[umlcomp] (app) {Aplicação\\[-1pt]{\scriptsize + SDK}};
-  \node[umlart, below=8mm of app] (buf) {«database»\\[-1pt]{\scriptsize \emph{buffer} SQLite}};
-  \node[umlcomp, below=8mm of buf] (rem) {monitor-remote};
-  \draw[umldep] (app) -- node[lbl, left] {escreve} (buf);
-  \draw[umldep] (rem) -- node[lbl, left] {lê, marca} (buf);
+  \node[umlcomp, below=8mm of app] (rem) {monitor-remote};
+  \node[umlart, below=8mm of rem] (buf) {«database»\\[-1pt]{\scriptsize \emph{buffer} SQLite}};
+  \draw[umlconn] (app) -- node[lbl, right, align=center] {gRPC local\\(\emph{socket} Unix)} (rem);
+  \draw[umldep] (rem) -- node[lbl, left] {grava, lê, marca} (buf);
   \node[umlnode, fit=(app)(buf)(rem), label={[font=\scriptsize\bfseries, align=center]above:«device»\\\emph{host} [1\,000]}] (host) {};
   % servidor central
-  \node[umlcomp, right=30mm of buf] (nginx) {nginx\\[-1pt]{\scriptsize balanceador}};
+  \node[umlcomp, right=30mm of rem] (nginx) {nginx\\[-1pt]{\scriptsize balanceador}};
   \node[umlcomp, right=8mm of nginx] (c) {central [N]\\[-1pt]{\scriptsize HTTP, gRPC, \emph{jobs}}};
   \node[umlart, right=8mm of c] (pg) {«database»\\[-1pt]{\scriptsize PostgreSQL 16}};
   \node[umlcomp, below=9mm of c] (prom) {Prometheus};
@@ -55,7 +57,7 @@ Figura~\ref{fig:seq-entrega} mostra o comportamento no caminho crítico, a entre
   \node[umlnode, above=17mm of pg, font=\small] (smtp) {servidor SMTP};
   \draw[umlconn] (br) -- node[lbl, right] {HTTPS} (nginx);
   \draw[umlconn] (c) |- node[lbl, pos=0.75, above] {SMTP} (smtp);
-  \draw[umlconn] (rem.east) -| node[lbl, pos=0.25, below, align=center] {gRPC/TLS, lotes\\(\texttt{monitor-api})} (nginx.south);
+  \draw[umlconn] (rem.east) -- node[lbl, below, align=center] {gRPC/TLS, lotes\\(\texttt{monitor-api})} (nginx.west);
   \draw[umldep] (c.north west) to[bend right=12] node[lbl, pos=0.55, above] {\emph{probe} HTTP} (app.east);
   % pontos das vistas de qualidade
   \node[pt] at ($(app.north west)+(-1mm,1mm)$) {1};
@@ -66,8 +68,9 @@ Figura~\ref{fig:seq-entrega} mostra o comportamento no caminho crítico, a entre
   \node[pt] at ($(smtp.north east)+(1mm,1mm)$) {6};
 \end{tikzpicture}
 \caption{Arquitetura final em diagrama de implantação UML: componentes sobre os nós. Linha cheia = caminho de
-comunicação, com o protocolo; seta a tracejado = dependência (leitura e escrita no \emph{buffer}, \emph{probe} de
-saúde, recolha de métricas); [N] = multiplicidade; círculo vermelho = ponto das vistas de qualidade
+comunicação, com o protocolo (a aplicação só fala com o agente local, ADR-0026); seta a tracejado = dependência
+(escrita e leitura no \emph{buffer}, \emph{probe} de saúde, recolha de métricas); [N] = multiplicidade; círculo
+vermelho = ponto das vistas de qualidade
 (Tabelas~\ref{tab:vista-disp} e~\ref{tab:vista-seg}).}
 \label{fig:cc-final}
 \end{figure}
@@ -82,36 +85,38 @@ saúde, recolha de métricas); [N] = multiplicidade; círculo vermelho = ponto d
   \foreach \x/\n/\t in {0/app/{:Aplicação\\[-2pt](SDK)}, 3/buf/{:\emph{buffer}\\[-2pt]SQLite}, 6.2/rem/{:monitor-remote},
                        10/cen/{:central}, 13.6/pg/{:PostgreSQL}}
     {\node[obj] (\n) at (\x,0) {\t};
-     \draw[dashed, cinza] (\n.south) -- (\x,16.3);}
+     \draw[dashed, cinza] (\n.south) -- (\x,17.2);}
   % ativações (por baixo das mensagens)
-  \foreach \x/\a/\b in {3/1.4/1.95, 3/2.8/3.6, 6.2/2.8/14.4, 10/4.6/6.9, 10/10.3/13.2, 13.6/10.3/12.4}
+  \foreach \x/\a/\b in {3/1.8/2.15, 6.2/1.2/2.4, 3/3.7/4.5, 6.2/3.7/15.3, 10/5.5/7.8, 10/11.2/14.1, 13.6/11.2/13.3}
     \fill[white, draw=iscte] (\x-0.07,\a) rectangle (\x+0.07,\b);
   % mensagens
-  \draw[umlmsg] (0,1.4) -- node[m] {registar(erro)} (3,1.4);
-  \node[font=\tiny, text=cinza, anchor=west] at (0.1,1.9) {numa transação};
-  \draw[umlmsg] (6.2,2.8) -- node[m] {pendentes(100)} (3,2.8);
-  \draw[umlret] (3,3.6) -- node[m] {lote} (6.2,3.6);
-  \draw[umlmsg] (6.2,4.6) -- node[m] {IngestErrors(lote) \quad gRPC} (10,4.6);
+  \draw[umlmsg] (0,1.2) -- node[m, pos=0.25] {Log(erro, seq.)} (6.2,1.2);
+  \draw[umlmsg] (6.2,1.8) -- node[m] {grava (transação)} (3,1.8);
+  \draw[umlret] (6.2,2.4) -- node[m, pos=0.25] {OK} (0,2.4);
+  \draw[umlmsg] (6.2,3.7) -- node[m] {pendentes(100)} (3,3.7);
+  \draw[umlret] (3,4.5) -- node[m] {lote} (6.2,4.5);
+  \draw[umlmsg] (6.2,5.5) -- node[m] {IngestErrors(lote) \quad gRPC} (10,5.5);
   % fragmento alt
-  \draw[iscte] (4.4,5.3) rectangle (14.4,15.4);
-  \node[draw=iscte, fill=white, font=\scriptsize\bfseries, anchor=north west, inner sep=2pt] at (4.4,5.3) {alt};
-  \node[font=\scriptsize, anchor=west] at (6.45,5.8) {[admissão cheia, \dec{6}]};
-  \draw[umlret] (10,6.9) -- node[m] {\texttt{RESOURCE\_EXHAUSTED}} (6.2,6.9);
-  \draw[umlmsg] (6.2,7.7) -- ++(0.7,0) -- ++(0,0.8) node[font=\scriptsize, right, pos=0.5] {espera o \texttt{RetryInfo} e repete} -- ++(-0.7,0);
-  \draw[dashed, iscte] (4.4,9.3) -- (14.4,9.3);
-  \node[font=\scriptsize, anchor=west] at (6.45,9.8) {[admitido]};
-  \draw[umlmsg] (10,10.3) -- node[m] {recibos, \texttt{ON CONFLICT}} (13.6,10.3);
-  \draw[umlret] (13.6,11.1) -- node[m] {só os novos} (10,11.1);
-  \draw[umlmsg] (10,12.1) -- node[m] {registos novos; \texttt{COMMIT}} (13.6,12.1);
-  \draw[umlret] (10,13.2) -- node[m] {OK (identificadores)} (6.2,13.2);
-  \draw[umlmsg] (6.2,14.4) -- node[m] {marcar entregues} (3,14.4);
+  \draw[iscte] (4.4,6.2) rectangle (14.4,16.3);
+  \node[draw=iscte, fill=white, font=\scriptsize\bfseries, anchor=north west, inner sep=2pt] at (4.4,6.2) {alt};
+  \node[font=\scriptsize, anchor=west] at (6.45,6.7) {[admissão cheia, \dec{6}]};
+  \draw[umlret] (10,7.8) -- node[m] {\texttt{RESOURCE\_EXHAUSTED}} (6.2,7.8);
+  \draw[umlmsg] (6.2,8.6) -- ++(0.7,0) -- ++(0,0.8) node[font=\scriptsize, right, pos=0.5] {espera o \texttt{RetryInfo} e repete} -- ++(-0.7,0);
+  \draw[dashed, iscte] (4.4,10.2) -- (14.4,10.2);
+  \node[font=\scriptsize, anchor=west] at (6.45,10.7) {[admitido]};
+  \draw[umlmsg] (10,11.2) -- node[m] {recibos, \texttt{ON CONFLICT}} (13.6,11.2);
+  \draw[umlret] (13.6,12) -- node[m] {só os novos} (10,12);
+  \draw[umlmsg] (10,13) -- node[m] {registos novos; \texttt{COMMIT}} (13.6,13);
+  \draw[umlret] (10,14.1) -- node[m] {OK (identificadores)} (6.2,14.1);
+  \draw[umlmsg] (6.2,15.3) -- node[m] {marcar entregues} (3,15.3);
   % nota
-  \node[draw=cinza, fill=white, font=\tiny, text width=29mm, align=left, anchor=north west] (nota) at (-0.3,10.2)
+  \node[draw=cinza, fill=white, font=\tiny, text width=29mm, align=left, anchor=north west] (nota) at (-0.3,11.1)
     {Um reenvio (resposta perdida, \emph{timeout}) devolve os mesmos identificadores, sem duplicar: recibo e registo
      estão na mesma transação (ADR-0020).};
 \end{tikzpicture}
 \caption{Entrega de um lote, em diagrama de sequência UML: o caminho de \cen{AV1} e \cen{SC2}, com as escritas em
-lote de \dec{5} (três \emph{statements} por lote) e o controlo de admissão de \dec{6}.}
+lote de \dec{5} (três \emph{statements} por lote) e o controlo de admissão de \dec{6}. A aplicação recebe o OK
+quando o agente gravou o erro (ADR-0026); a entrega ao central é posterior.}
 \label{fig:seq-entrega}
 \end{figure}
 
@@ -135,14 +140,15 @@ A vista de módulos final (Tabela~\ref{tab:modulos-final}) resume as regras do \
     \texttt{observability} & métricas e logs, transversal (\dec{4}) & todas as camadas e \texttt{database} \\
     \texttt{server} & raiz de composição e arranque dos \emph{jobs} & --- \\
     \multicolumn{3}{l}{\textit{monitor-remote}} \\
-    \texttt{collect} & produtor do \emph{pipeline} & \texttt{requests}, \texttt{sender} \\
+    \texttt{collect}, \texttt{appwatch} & produtores do \emph{pipeline} (recolha; vigilância das aplicações, ADR-0024) & \texttt{requests}, \texttt{sender} \\
+    \texttt{agentapi} & entrada do \emph{pipeline}: a API local dos SDKs (ADR-0026) & \texttt{requests}, \texttt{sender}, \texttt{database} \\
     \texttt{repository} & \emph{pipe} persistente (o \emph{buffer}) & \texttt{requests}, \texttt{sender} \\
     \texttt{requests} & cliente do contrato & \texttt{repository}, \texttt{database}, \texttt{sender} \\
     \texttt{sender} & consumidor: liga o \emph{buffer} ao cliente & --- \\
     \texttt{validation} & regras de domínio & \texttt{requests}, \texttt{repository}, \texttt{sender} \\
     \multicolumn{3}{l}{\textit{entre repositórios}} \\
-    \texttt{monitor-api} & contrato \texttt{.proto} e código gerado, com versões & usado por central e remote, não usa nenhum \\
-    \texttt{monitor-go-sdk} & biblioteca das aplicações & só o esquema do \emph{buffer} (ADR-0021) \\
+    \texttt{monitor-api} & contratos \texttt{.proto} (ingestão e agente) e código gerado, com versões & usado por central, remote e SDKs, não usa nenhum \\
+    \texttt{monitor-go-sdk} & biblioteca das aplicações & só o contrato do agente (ADR-0026) \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -159,8 +165,9 @@ espalhado pelas estruturas (secção~\ref{sec:documentacao}), por ponto da Figur
     \toprule
     & Falha & Resposta (tática) & Decisão \\
     \midrule
-    1 & a aplicação cai logo a seguir a registar & o erro e a entrada na fila numa transação local (\emph{Transactions}) & ADR-0021 \\
-    1 & o remote está parado & o SDK escreve no \emph{buffer} na mesma; nada espera pela rede & ADR-0021 \\
+    1 & a aplicação cai logo a seguir a registar & o \texttt{Log} só volta depois de o agente gravar o erro e a entrada na fila numa transação (\emph{Transactions}) & ADR-0026 \\
+    1 & o remote está parado ou a reiniciar & fila limitada em memória no SDK, entregue pela ordem e uma só vez (\emph{Retry}, sequências); cheia, descarta o menos grave & ADR-0026 \\
+    1 & a aplicação morre sem o reportar & \emph{crash output} e \emph{lease} vigiados pelo agente (\emph{Exception Detection}, \emph{Heartbeat}, \emph{Monitor}) & ADR-0024 \\
     2 & central ou rede em baixo durante horas & \emph{store-and-forward}, \emph{Retry} com \emph{backoff}; limite do \emph{buffer} com descarte por severidade & \dec{19}, ADR-0020 \\
     2 & um lote rejeitado como inválido & quarentena (\emph{Ignore Faulty Behavior}), visível no central & \dec{16}, \dec{17} \\
     3 & uma instância do central cai & o nginx usa outra; a liderança dos \emph{jobs} muda em $\le$ 12~s & \dec{8} \\
@@ -180,7 +187,7 @@ espalhado pelas estruturas (secção~\ref{sec:documentacao}), por ponto da Figur
     \toprule
     & Fronteira & Controlo (tática) & Decisão \\
     \midrule
-    1 & aplicação $\leftrightarrow$ \emph{buffer} & ficheiro privado (0600), do mesmo utilizador; o SDK não guarda segredos & ADR-0021 \\
+    1 & aplicação $\leftrightarrow$ agente & \emph{socket} Unix local (0660, utilizador ou grupo do agente); mensagens $\le$ 256~KiB; o SDK não guarda segredos nem vê o \emph{buffer} (0600) & ADR-0026 \\
     2--3 & remote $\rightarrow$ central (rede não confiável) & chave de 256 bits por \emph{host}, guardada só como \emph{digest} HMAC; revogação imediata; TLS num terminador à frente do central (no E2E, o nginx; o Compose do central só publica em \emph{loopback}) & ADR-0023, \dec{15} \\
     3 & \emph{browser} $\rightarrow$ central & sessão no servidor (\texttt{\_\_Host-session}), CSRF, CSP, \texttt{frame-ancestors}, limites de \emph{login} partilhados & \dec{18}, \dec{8} \\
     4 & central $\rightarrow$ \emph{endpoints} dos \emph{hosts} & guarda SSRF no \texttt{Dialer} (sem \emph{loopback}, \emph{link-local} nem metadados) & \dec{18} \\
@@ -201,13 +208,13 @@ A Tabela~\ref{tab:falacias} diz como cada falácia é tratada.
     Falácia & Resposta & Decisão \\
     \midrule
     A rede é fiável & \emph{store-and-forward}, \emph{retry} com \emph{backoff}, recibos idempotentes; \cen{AV1}: 0 perdas em 1~h & ADR-0020, \dec{16} \\
-    A latência é zero & lotes de até 100 registos; a aplicação não espera pela rede & \dec{5}, ADR-0021 \\
+    A latência é zero & lotes de até 100 registos; a aplicação só espera por uma chamada local, nunca pela rede & \dec{5}, ADR-0026 \\
     A largura de banda é infinita & lote $\le$ 1~MiB; Protocol Buffers; amostragem na origem como evolução (E8) & \dec{11} \\
     A rede é segura & chave por \emph{host} com HMAC, TLS no \emph{ingress}, guarda SSRF & ADR-0023, \dec{18} \\
     A topologia não muda & instâncias sem estado atrás do nginx; liderança por \emph{job} & \dec{8} \\
     Há um só administrador & o estado do \emph{buffer} de cada \emph{host} chega ao central; \texttt{/health/ready} & \dec{17} \\
     O custo de transporte é zero & Protocol Buffers e lotes; não medido, é um argumento & \dec{11} \\
-    A rede é homogénea & contrato \texttt{.proto} independente da linguagem (\cen{IO1}) & \dec{11} \\
+    A rede é homogénea & contratos \texttt{.proto} independentes da linguagem, para agentes (\cen{IO1}) e SDKs (\cen{IO2}) & \dec{11}, ADR-0026 \\
     \bottomrule
   \end{tabularx}
 \end{table}
@@ -232,7 +239,8 @@ conascência forte e implícita por uma mais fraca, com dono e verificada por um
     Porque é que o central rejeitou um lote & de significado: o texto, em inglês, das mensagens de erro & de nome e de tipo: \texttt{RejectionReason} no \texttt{.proto}, verificado pelo compilador e pelo \texttt{buf} & \dec{11} \\
     Níveis de log & de valores: a mesma lista em 10 sítios & uma fonte por repositório e testes de consistência entre eles & \dec{12} \\
     Uma métrica de alerta nova & de algoritmo e de valores em 7 sítios, 3 camadas & num só \emph{plug-in}, ligado ao núcleo só pelo nome & \dec{13} \\
-    SDK e \emph{buffer} do remote & de nome e de tipo, implícita, entre dois repositórios & igual, com dono (o remote) e testes contra o mesmo esquema & ADR-0021 \\
+    SDK e remote & de nome, de tipo e de algoritmo: o SDK escrevia nas tabelas do \emph{buffer}, e cada SDK novo repetiria o esquema e as regras & de nome e de tipo num contrato versionado (\texttt{agent.proto}, \texttt{buf breaking}); o comportamento, pela bateria de conformidade & ADR-0026 \\
+    Regras de um registo & de algoritmo: os limites copiados no SDK & num só sítio, o remote, que responde na hora com a razão & ADR-0025 \\
     Liderança e \texttt{RetryInfo} & dinâmica, de execução e de tempo & encapsulada (\emph{advisory lock}; o remote espera o maior dos dois atrasos) & \dec{8}, \dec{6} \\
     \bottomrule
   \end{tabularx}
@@ -241,14 +249,16 @@ conascência forte e implícita por uma mais fraca, com dono e verificada por um
 \paragraph{Conformidade com a arquitetura.}
 O \texttt{depguard} é \emph{conformance by analysis}, com o limite que os diapositivos~07 apontam: as estruturas
 de execução não aparecem no código. Essas verificam-se em execução: um líder por \emph{job} no teste de \cen{SC3},
-o caminho do SDK ao central sem perdas no E2E (\cen{AV1}). Para a arquitetura se ler no código, cada pacote de
+o caminho do SDK ao central sem perdas no E2E (\cen{AV1}), e o comportamento que o contrato do agente exige de
+cada SDK, pela bateria de conformidade (\cen{IO2}). Para a arquitetura se ler no código, cada pacote de
 camada (\texttt{handlers}, \texttt{services}, \texttt{repositories}; \texttt{repository}, \texttt{sender} no
 remote) abre com um comentário que diz a camada, o que pode usar e a regra que o garante.
 
 \paragraph{Variabilidade.}
 Sem ser uma linha de produtos, o Monitor usa quatro mecanismos de variação dos diapositivos~07: um
 \emph{extension point} (o registo das métricas de alerta), parâmetros validados no arranque (incluindo o papel da
-instância), substituição de componentes nos testes (relógio, fuso, \texttt{Dialer}) e um \emph{core asset}, o SDK.
+instância), substituição de componentes nos testes (relógio, fuso, \texttt{Dialer}) e um \emph{core asset}, o SDK,
+com um contrato que permite variantes noutras linguagens.
 
 \paragraph{Alternativas.}
 \textbf{Microserviços}, rejeitados com os argumentos dos diapositivos~08: registo, recibo e avaliação de alertas
@@ -261,8 +271,8 @@ E1: nessa topologia o tratamento de erros é difícil e não há a recuperação
 \paragraph{\emph{Trade-offs}.}
 A partição técnica espalha cada funcionalidade pelas três camadas; o microkernel resolveu-o onde mais custava. A
 base de dados partilhada é o estrangulamento das escritas (\cen{SC3}) e um ponto único de falha (ADR-0018). Um ADR
-retroativo descreve uma decisão não tomada com este vocabulário, e di-lo. \textbf{Verificação:} \cen{MO3} e
-\cen{IO1} (secção~\ref{sec:mo1}).
+retroativo descreve uma decisão não tomada com este vocabulário, e di-lo. \textbf{Verificação:} \cen{MO3},
+\cen{IO1} e \cen{IO2} (secção~\ref{sec:mo1}).
 
 \subsection{Escalabilidade}
 
@@ -674,8 +684,8 @@ de que cada uma redireciona sem sessão; o SDK passa para a organização; um \e
 local (o CI compila cada repositório sozinho). E um teste ponta a ponta: um Compose com o sistema real (PostgreSQL,
 central, nginx, remote, aplicação com o SDK) e um condutor em Python que provisiona os \emph{hosts}, provoca as
 falhas e verifica os dois lados (PostgreSQL e SQLite). O remote usa TLS, com um certificado gerado em cada execução.
-Cenários: caminho feliz, \cen{AV1}, \cen{SE1} (chave inválida e revogada) e \cen{MN1}. Corre todas as noites e à
-mão.
+Cenários: caminho feliz, \cen{AV1}, \cen{SE1} (chave inválida e revogada) e \cen{MN1}; desde o ADR-0024, também
+\cen{AV5}. Corre todas as noites e à mão.
 
 \paragraph{Teoria.}
 \emph{Refactor} e \emph{Reduce Size of a Module} (listas paralelas são duas fontes da mesma verdade);
@@ -763,6 +773,55 @@ Sete interfaces pequenas, a atualizar quando um \emph{handler} usa um método no
 \emph{fakes} não provam o comportamento real, que fica nos testes de serviços e de integração.
 \textbf{Verificação:} \cen{TE2} e \cen{TE3} na secção~\ref{sec:mo1}.
 
+\subsubsection{O SDK como fachada e a API local do agente (ADR-0025, ADR-0026)}
+\label{sec:sdk}
+
+\paragraph{Problema.}
+O SDK escrevia diretamente no \emph{buffer} SQLite do remote (ADR-0021). A API expunha o transporte (o
+\texttt{ConnectDB} devolvia o \texttt{*sql.DB}) e o contrato com o remote era o \texttt{schema.sql}. Com SDKs
+noutras linguagens, para aplicações de outras equipas, cada SDK repetiria o esquema, as regras de validação e o
+\emph{lease} (secção~\ref{sec:d-falhas}), e o esquema ficaria congelado pelo SDK mais antigo em produção. A
+validação só acontecia à saída, para o central: um registo grande demais era aceite pelo SDK e ia para quarentena
+mais tarde, sem a aplicação saber. Pior, nenhum dos lados verificava UTF-8. Um só log com bytes inválidos não pode
+ser serializado em protobuf; o gRPC devolve \texttt{Internal}, que o remote tratava como transitório, e repetia o
+mesmo lote sem fim. Medido: um log inválido e um válido, 3 ciclos, \textbf{0 enviados}.
+
+\paragraph{Decisão.}
+\textbf{(1)} A API do SDK passa a ser uma fachada sem transporte: \texttt{Open}, \texttt{Log}, \texttt{Close},
+\texttt{Stats} e erros com nome (\texttt{ErrInvalidRecord}, \texttt{ErrQueueFull}\ldots), igual em qualquer
+linguagem (ADR-0025). \textbf{(2)} Um contrato novo no \texttt{monitor-api}, \texttt{monitor.agent.v1}
+(\texttt{Register}, \texttt{Renew}, \texttt{Log}, \texttt{Close}), servido pelo remote num \emph{socket} Unix
+(ADR-0026). O remote valida cada registo à entrada com as mesmas regras que aplica antes do central, e responde na
+hora com a razão: as regras passam a existir num só sítio, e o \emph{buffer} passa a ser interno ao remote. Um texto
+que não é UTF-8 vai para quarentena em vez de bloquear o lote. \textbf{(3)} Entrega exatamente uma vez: cada
+instância numera os seus registos e o remote guarda a última sequência aceite, na mesma transação do registo; um
+reenvio é confirmado como duplicado. \textbf{(4)} Com o remote em baixo, o SDK guarda os registos numa fila limitada
+em memória e entrega-os pela ordem quando ele volta; cheia, descarta primeiro o menos grave (como \dec{19}); o
+\texttt{Open} nunca falha por isso. \textbf{(5)} O SDK Go v0.3.0 deixa de usar SQLite e CGO. \textbf{(6)} Uma
+bateria de conformidade independente da linguagem (13 regras) conduz cada SDK, por um \emph{driver} que fala JSON,
+contra um remote real, e verifica o \emph{buffer}.
+
+\paragraph{Teoria.}
+\emph{Encapsulate} e \emph{Use an Intermediary} (a fachada e a API do agente escondem o transporte e o
+armazenamento), \emph{information hiding} (Parnas) e \emph{Orchestrate} para a interoperabilidade. A conascência de
+nome, de tipo e de algoritmo com o esquema, repetida por SDK, passa a conascência de nome e de tipo com um contrato
+versionado (Tabela~\ref{tab:conascencia}). \emph{Idempotent Receiver} pela sequência; \emph{Prevent Faults} pela
+validação à entrada. O padrão passa de Shared-Data a Client-Server local.
+
+\paragraph{Alternativas.}
+Manter o SQLite, com uma especificação do esquema: documenta o acoplamento em vez de o remover. Híbrido, gRPC com
+recurso ao SQLite quando o remote está parado: recupera a durabilidade mas mantém o esquema como contrato (gatilho:
+perdas medidas por reinícios longos do remote). Fila em disco no SDK: um formato por linguagem, quando o remote já é
+o ponto durável. TCP no \emph{loopback}: precisaria de autenticação, que as permissões do \emph{socket} dão de graça.
+Copiar as regras para o SDK: é a conascência que se quer remover.
+
+\paragraph{Trade-offs.}
+Um registo feito com o remote parado fica na memória da aplicação, e perde-se se ela morrer antes de o remote
+voltar; antes ficava no disco. O remote reinicia em segundos, a fila é entregue em 0,6~s depois de ele voltar, e as
+perdas são contadas e reportadas no \texttt{Close}. O remote passa a ser um servidor local (só \emph{socket} Unix,
+mensagens $\le$ 256~KiB, regra \texttt{depguard} que o impede de falar com o central). Quem usa a v0.2 migra três
+linhas. \textbf{Verificação:} \cen{IO2} (secção~\ref{sec:mo1}) e o teste de quarentena do UTF-8.
+
 \subsection{Disponibilidade e monitorabilidade}
 
 \subsubsection{\emph{Buffer} do remote com limite (\dec{19}, ADR-0009)}
@@ -777,8 +836,8 @@ entrega e índices): a rajada do modelo de carga (200 logs/s durante 2~min) são
 O tamanho mede-se pelas páginas em uso do SQLite, sem ler dados. Há um limite suave (\texttt{BUFFER\_MAX\_MB},
 512~MiB) e um rígido (o dobro). Um \emph{worker} verifica-os a cada 10~s e descarta sempre os mais antigos, em lotes
 de 500 (Figura~\ref{fig:d19}): acima do suave, primeiro os já entregues (não são perda), depois INFO, WARN e
-estatísticas pendentes; ERROR, CRITICAL e PANIC só acima do rígido, e então o remote grava um log CRITICAL com o que
-descartou, que chega ao central e dispara alertas. Cada descarte é contado por nível na mesma transação que o apaga,
+estatísticas pendentes; só acima do rígido, a quarentena e depois ERROR, CRITICAL e PANIC, e então o remote grava um
+log CRITICAL com o que descartou, que chega ao central e dispara alertas. Cada descarte é contado por nível na mesma transação que o apaga,
 e \dec{17} reporta os contadores.
 
 \begin{figure}[htbp]
@@ -928,6 +987,48 @@ rejeita lotes vazios antes de autenticar.
 Um \emph{host} revogado faz 12 pedidos de um registo por hora (3,3/s com 1\,000 nessa situação). A entrega de um
 lote foi partida em quatro funções; lint do remote de 24 para 21. \textbf{Verificação:} \cen{AV3} na
 secção~\ref{sec:av1-av4}.
+
+\subsubsection{Deteção de falhas das aplicações (ADR-0024)}
+\label{sec:d-falhas}
+
+\paragraph{Problema.}
+Uma aplicação só era vista a falhar se ela própria o dissesse, com \texttt{recover} e uma chamada ao SDK. Ficavam
+invisíveis as mortes que o programa não consegue tratar: um \emph{panic} numa \emph{goroutine} sem
+\texttt{recover}, um \texttt{fatal error} do \emph{runtime}, \texttt{os.Exit}, \texttt{SIGKILL}, o OOM \emph{killer}.
+O \texttt{host\_offline} vê o silêncio do agente, não o de uma aplicação, e o central não distingue uma aplicação
+morta de uma rede em baixo. Os dados de erro ficavam incompletos sem ninguém saber.
+
+\paragraph{Decisão.}
+Duas camadas, decididas no agente, que está no mesmo \emph{host}. \textbf{(1)} O SDK manda o \emph{crash output} do
+\emph{runtime} (\texttt{debug.SetCrashOutput}: o \emph{panic} e o \emph{stack trace}) para um ficheiro que o
+\texttt{Register} indica; o agente reporta-o como PANIC \texttt{app\_crash}. \textbf{(2)} Cada instância tem um
+\emph{lease}, renovado a cada 10~s; o agente verifica também o PID em \texttt{/proc} (só no mesmo
+\emph{namespace} de PIDs, com o momento de arranque contra a reutilização do PID). Processo desaparecido, ou 3
+\emph{leases} sem renovação, dá um CRITICAL \texttt{app\_lost}. O \emph{lease} conta a partir do mais recente de
+dois momentos, a última renovação ou o arranque do agente, porque com o agente parado ninguém pode renovar. A
+mudança de estado, o log e a entrada na fila gravam-se numa transação, só se a instância não renovou entretanto. Os
+eventos são logs normais: os alertas \texttt{error\_level} já reagem, sem mudar o contrato de ingestão nem o
+central. O \texttt{Close} é a saída limpa.
+
+\paragraph{Teoria.}
+\emph{Heartbeat} (a renovação) e \emph{Monitor} (o agente, separado das aplicações), \emph{Exception Detection}
+(o \emph{crash output}), \emph{Timeout} com margem (3 períodos) e um \emph{lease}, que expira sozinho quando quem o
+detém desaparece; \emph{Transactions} para o estado e o evento.
+
+\paragraph{O que ficou de fora, e porquê.}
+Uma aplicação pendurada: a renovação corre noutra \emph{goroutine} e continua viva (gatilho: um caso real; a
+resposta seria uma renovação feita pelo ciclo principal). O estado de cada aplicação no \emph{dashboard}: os eventos
+chegam para os alertas (gatilho: precisar de ver \emph{online}/\emph{lost} por aplicação).
+
+\paragraph{Alternativas.}
+Só \texttt{recover}: não cobre as mortes da lista. O agente como supervisor do processo: substituiria o systemd ou o
+Docker. Eventos do journald ou do Docker: um mecanismo por plataforma. \emph{Heartbeat} da aplicação para o central:
+confunde morte com partição. Só o PID: não funciona entre contentores.
+
+\paragraph{Trade-offs.}
+A aplicação tem de chamar \texttt{Close}, também no \texttt{SIGTERM}; uma saída sem ele é reportada como perdida,
+de propósito. O \emph{crash output} é global ao processo. Deteção: $\le$ 15~s com o PID visível, $\le$ 45~s sem ele.
+\textbf{Verificação:} \cen{AV5} (secção~\ref{sec:av1-av4}).
 
 \subsection{Segurança}
 

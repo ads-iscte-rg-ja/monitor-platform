@@ -16,7 +16,7 @@ cd ../monitor-central && ../monitor-platform/scripts/ci-local.sh
 \paragraph{Métricas de código (capítulo~\ref{sec:metricas}).}
 \begin{verbatim}
 scripts/medir.py baseline        # iteração 0
-scripts/medir.py iter-7          # compara com a baseline
+scripts/medir.py iter-8          # compara com a baseline
 \end{verbatim}
 Mede os quatro componentes (o \texttt{monitor-api} só tem código gerado e constantes): \emph{issues} do lint com a configuração partilhada, complexidade,
 acoplamento de Martin, cobertura unitária e de integração (num PostgreSQL~16 temporário) e vulnerabilidades. O
@@ -36,12 +36,21 @@ HOSTS=50 DURACAO=2m ./correr.sh ensaio nominal   # ensaio rápido
 Cada medição recria o ambiente do zero, com os limites de recursos de \texttt{loadtest/compose.yaml}. O
 \texttt{README.md} de \texttt{loadtest/} descreve cada medição e o que \texttt{recolher.py} junta.
 
-\paragraph{Teste ponta a ponta (\cen{AV1}, \cen{MN1}, \cen{SE1}).}
+\paragraph{Teste ponta a ponta (\cen{AV1}, \cen{AV5}, \cen{MN1}, \cen{SE1}).}
 \begin{verbatim}
 e2e/correr.py                    # todos os cenários, central em baixo 60 s
 e2e/correr.py --paragem 3600     # AV1 com o central em baixo 1 h
 \end{verbatim}
 Corre também todas as noites no GitHub Actions (\texttt{.github/workflows/e2e.yml}).
+
+\paragraph{Conformidade dos SDKs (\cen{IO2}).}
+\begin{verbatim}
+go build -o /tmp/driver-go ./monitor-go-sdk/conformance/driver
+conformance/conformar.py --driver /tmp/driver-go             # as 13 regras
+conformance/conformar.py --driver /tmp/driver-go --regra C6  # só uma
+\end{verbatim}
+Compila o \texttt{monitor-remote} do repositório irmão e corre cada regra num remote novo. Corre também todas as
+noites no GitHub Actions (\texttt{.github/workflows/conformance.yml}), numa matriz com um SDK por linha.
 
 \paragraph{Medições pontuais.}
 \cen{AV2} corre com \texttt{MONITOR\_MEDIR\_AV2=1} no teste de integração \texttt{TestAV2MeasureProbeCycle} do

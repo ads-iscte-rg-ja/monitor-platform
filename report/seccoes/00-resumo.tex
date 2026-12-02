@@ -2,11 +2,11 @@
 O Monitor é um sistema de monitorização de máquinas e aplicações: um agente em cada máquina recolhe métricas
 e erros, guarda-os localmente e entrega-os a um servidor central, que avalia alertas e os mostra num
 \emph{dashboard}. O sistema funcionava, mas a arquitetura estava implícita no código e não se sabia quanto
-aguentava. Este trabalho torna-a explícita e melhora-a de forma orientada a atributos de qualidade: 21 cenários
+aguentava. Este trabalho torna-a explícita e melhora-a de forma orientada a atributos de qualidade: 23 cenários
 com medidas verificáveis (escalabilidade para 1\,000 \emph{hosts}, disponibilidade, manutenção, testabilidade,
-monitorabilidade, segurança e interoperabilidade), 20 decisões tomadas com o ADD, fundamentadas em táticas e
-registadas em 23 ADR, e cada iteração medida antes e depois, com métricas de código e testes de carga
-reprodutíveis.
+monitorabilidade, segurança e interoperabilidade), 20 decisões tomadas com o ADD e três depois da última iteração,
+fundamentadas em táticas e registadas em 26 ADR, e cada iteração medida antes e depois, com métricas de código e
+testes de carga reprodutíveis.
 
 As medições mudaram o desenho. A \emph{baseline} mostrou que, depois de uma hora de indisponibilidade do
 central, o \emph{dashboard} ficava inutilizável (p95 de pelo menos 10~s); com escritas em lote e controlo de
@@ -15,8 +15,10 @@ perdas nem duplicados. Com 30 dias de dados, o \emph{dashboard} chegava a 74~s n
 a causa eram consultas sem limite, e não o volume, e a correção (consultas de custo limitado e um
 \emph{bulkhead}) dispensou o particionamento que o plano previa. A medição refutou também o risco de vizinhos
 ruidosos e mostrou que, com várias instâncias do central, o limite passou para a base de dados: o relatório
-regista o resultado e o gatilho para a escalar, em vez de ajustar o alvo. No fim, 20 dos 21 cenários
-cumprem-se, as vulnerabilidades alcançáveis passaram de 91 para 0 e as \emph{issues} de lint de 100 para 76.
+regista o resultado e o gatilho para a escalar, em vez de ajustar o alvo. Depois das iterações, o agente passou a
+reportar as aplicações que morrem sem o dizer, e as aplicações passaram a falar com ele por uma API local, com uma
+bateria de conformidade para SDKs noutras linguagens. No fim, 22 dos 23 cenários cumprem-se, as vulnerabilidades
+alcançáveis passaram de 91 para 0 e as \emph{issues} de lint de 100 para 71.
 
 \medskip
 \noindent\textbf{Palavras-chave:} arquitetura de software, atributos de qualidade, escalabilidade,
