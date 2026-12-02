@@ -1,6 +1,6 @@
 # ADR-0025: O SDK como fachada estável: uma API sem transporte, e o remote como único juiz de um registo
 
-* **Estado:** Proposto
+* **Estado:** Aceite
 * **Data:** 2026-12-02
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Modifiability (com Availability)

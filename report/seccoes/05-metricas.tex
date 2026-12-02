@@ -95,20 +95,20 @@ CI, custo de operação nulo (duas pessoas, três semanas) e resultados exportá
 \end{table}
 
 \paragraph{Porque o SonarQube Cloud, se o lint já mede quase tudo.}
-O lint, o govulncheck e as métricas próprias já cobrem quase tudo, mas o pipeline ficaria sem uma análise
+O lint, o govulncheck e as métricas próprias já cobrem quase tudo, mas o \emph{pipeline} ficaria sem uma análise
 independente, sem as linguagens que não são Go e sem histórico; a \emph{baseline} confirmou-o
 (Tabela~\ref{tab:baseline-sonar}). Os \emph{gates} ficam nas ferramentas que correm localmente; o Sonar é segunda opinião,
 histórico e \emph{dashboard}, gratuito para repositórios públicos.
 
 \paragraph{Versões fixadas.}
-O golangci-lint e o govulncheck têm versões fixadas no pipeline e no \emph{script} local, e o Go na diretiva
+O golangci-lint e o govulncheck têm versões fixadas no \emph{pipeline} e no \emph{script} local, e o Go na diretiva
 \texttt{toolchain} de cada \texttt{go.mod}: uma versão nova pode mudar as contagens sem o código mudar, e estragaria
 a comparação. O govulncheck analisa com a versão de Go do projeto, a que vai para produção.
 
 \subsection{Pipeline de integração contínua}
 \label{sec:pipeline}
 
-Os cinco repositórios Go precisam das mesmas verificações e limites. Em vez de cópias que divergiriam, o pipeline
+Os cinco repositórios Go precisam das mesmas verificações e limites. Em vez de cópias que divergiriam, o \emph{pipeline}
 é um \emph{workflow} reutilizável no \texttt{monitor-platform}, e cada repositório tem um \texttt{ci.yml} de cerca de
 vinte linhas que o invoca (ADR-0002): \emph{Abstract Common Services}. A configuração de lint também é única e
 inclui as regras \texttt{depguard} de todos os componentes, o que torna \emph{Restrict Dependencies} executável
@@ -116,7 +116,7 @@ inclui as regras \texttt{depguard} de todos os componentes, o que torna \emph{Re
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Fases do pipeline e atributo de qualidade que cada uma protege}
+  \caption{Fases do \emph{pipeline} e atributo de qualidade que cada uma protege}
   \label{tab:pipeline}
   \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xl}
     \toprule
@@ -152,7 +152,7 @@ públicos). Sem revisão obrigatória: com duas pessoas, bloquearia o trabalho.
 \paragraph{Trade-off: acoplamento à plataforma.}
 Um erro no \emph{workflow} partiria os cinco repositórios de uma vez. Controla-se com uma interface versionada:
 os repositórios usam a \emph{tag} \texttt{v1}, que só se move depois de validada. O benefício viu-se logo: três
-defeitos do pipeline (instalação do govulncheck, caminho do relatório do lint, severidade dos \emph{issues}
+defeitos do \emph{pipeline} (instalação do govulncheck, caminho do relatório do lint, severidade dos \emph{issues}
 importados) foram corrigidos uma vez e chegaram a todos ao mover a \emph{tag}.
 
 \paragraph{Um gate para o contrato.}

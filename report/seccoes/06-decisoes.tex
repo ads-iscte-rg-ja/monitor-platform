@@ -394,7 +394,7 @@ Previa-se uma recuperação mais lenta (os agentes esperam o \texttt{RetryInfo})
 \paragraph{Verificação de \dec{5} e \dec{6}.}
 Na iteração~4, o \emph{dashboard} durante a recuperação desceu de $\ge$ 10~s para 262~ms e o \emph{backlog} passou
 a ser absorvido em 43~s (secção~\ref{sec:aval-escala}). Funções acima do limite cognitivo no central de 10 para 8;
-lint de 60 para 56.
+lint de 58 para 56.
 
 \subsubsection{Várias instâncias do central (\dec{8}, ADR-0007)}
 \label{sec:d8}
@@ -591,8 +591,8 @@ central a ler até 1~MiB; por isso um pedido sem chave plausível é rejeitado n
 \begin{itemize}
   \item \cen{MO2}: um teste envia uma rejeição com uma mensagem enganadora e confirma que a quarentena só usa o
         código; uma alteração incompatível ao \texttt{.proto} faz falhar o CI (\texttt{buf breaking}).
-  \item \cen{AV1} reduzido: com o central parado a meio de um ensaio com componentes reais, chegaram os 40 erros,
-        sem duplicados, pendentes nem quarentena.
+  \item \cen{AV1} reduzido: com o central parado a meio de um ensaio com componentes reais, chegaram todos os
+        erros, sem duplicados, pendentes nem quarentena (a prova completa é o E2E de \dec{15}).
   \item Remote (iteração~2 contra 1): lint de 29 para 24, funções acima do limite ciclomático de 3 para 1 e do
         cognitivo de 6 para 5.
 \end{itemize}
@@ -872,7 +872,7 @@ e \dec{17} reporta os contadores.
     \draw[seta] (d2) -- node[g, above] {[$\le$]} (f2);
   \end{tikzpicture}
   \caption{\dec{19} em diagrama de atividade UML: ordem de descarte do \emph{buffer}. Cada ação apaga os registos
-mais antigos dessa categoria até o tamanho voltar a 90\,\% do limite, e pára aí; ERROR, CRITICAL e PANIC só se
+mais antigos dessa categoria até o tamanho voltar a 90\,\% do limite, e para aí; ERROR, CRITICAL e PANIC só se
 descartam acima do limite rígido.}
   \label{fig:d19}
 \end{figure}

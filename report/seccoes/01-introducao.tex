@@ -6,7 +6,7 @@
 O Monitor é um sistema de monitorização distribuído escrito em Go, com quatro componentes, cada um no seu
 repositório: o servidor central, o agente de cada \emph{host}, o SDK das aplicações e uma aplicação de exemplo.
 Durante o trabalho surgiram mais dois: \texttt{monitor-api}, com o contrato de ingestão (secção~\ref{sec:d11}), e
-\texttt{monitor-platform}, com o pipeline de CI partilhado, as medições, as decisões e este relatório
+\texttt{monitor-platform}, com o \emph{pipeline} de CI partilhado, as medições, as decisões e este relatório
 (secção~\ref{sec:pipeline}). Os seis são públicos, na organização \url{\Organizacao} (Tabela~\ref{tab:repositorios}).
 
 \begin{table}[htbp]
@@ -75,7 +75,7 @@ táticas e padrões, iterações ADD, \emph{generate and test}). Contribuições
         verificáveis automaticamente, e do processo em BPMN;
   \item a priorização justificada dos atributos de qualidade, com os \emph{trade-offs} explícitos, a
         \emph{utility tree} e os cenários de seis partes;
-  \item uma infraestrutura de medição: métricas derivadas por GQM, um pipeline de CI partilhado pelos
+  \item uma infraestrutura de medição: métricas derivadas por GQM, um \emph{pipeline} de CI partilhado pelos
         cinco repositórios de código e uma medição de \emph{baseline} reproduzível;
   \item decisões arquiteturais registadas como ADR, cada uma ligada a táticas, alternativas rejeitadas e
         ao cenário que a verifica;
