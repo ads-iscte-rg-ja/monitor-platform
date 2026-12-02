@@ -60,7 +60,9 @@ do \emph{buffer} (\texttt{repository}) e envia pelo cliente (\texttt{requests}),
   \end{tikzpicture}
   \caption{Vista de módulos da iteração~0, em diagrama de pacotes UML. Seta a tracejado = dependência
 (\texttt{import}); a vermelho, a única violação de camadas encontrada; a azul, a dependência de dados entre o SDK
-e o remote, que não aparece em nenhum \texttt{import}.}
+e o remote, que não aparece em nenhum \texttt{import}. Só as dependências entre camadas: a raiz de composição
+(\texttt{server}, \texttt{cmd/agent}) usa ainda outros pacotes, e \texttt{models} e \texttt{config} são usados por
+quase todos.}
   \label{fig:modulos}
 \end{figure}
 

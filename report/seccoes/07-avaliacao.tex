@@ -263,10 +263,8 @@ terceira correu o \texttt{e2e.yml} no GitHub sobre o \texttt{main} de todos os r
 um envio e que não marca como entregue nada que o central não tenha gravado. \cen{AV1} cumpre-se.
 
 Desde o ADR-0026 os logs do E2E entram pela API do agente, e o cenário voltou a passar (02/12: 50 logs gerados
-durante a falha, 100 entregues, 0 perdidos, 0 duplicados). A revisão do SDK encontrou uma ameaça a \cen{AV1} que
-nenhum teste cobria: um só log com texto que não é UTF-8 bloqueava toda a entrega de logs, porque o gRPC não o
-consegue serializar e o remote repetia o lote para sempre (0 enviados em 3 ciclos). Passou a ir para quarentena, e a
-API do agente recusa-o à entrada (secção~\ref{sec:sdk}).
+durante a falha, 100 entregues, 0 perdidos, 0 duplicados). A ameaça a \cen{AV1} que a revisão do SDK encontrou, um
+log com texto que não é UTF-8 a bloquear toda a entrega, está descrita e corrigida na secção~\ref{sec:sdk}.
 
 \paragraph{\cen{AV5}: uma aplicação morre sem reportar.}
 No E2E, o hello-world morre de duas formas, sem chamar o SDK: um \emph{panic} numa \emph{goroutine} e um
@@ -371,7 +369,7 @@ do gRPC, de \dec{4} e de \dec{5}--\dec{6} por cobertura nova abaixo de 80\,\%; n
 Com \dec{14}, a cobertura unitária dos \emph{handlers} passou de 9,5\,\% para 95,6\,\% (alvo $\ge$ 60\,\%), em testes de
 0,2~s sem base de dados. Os \texttt{time.Sleep} nos testes passaram de 1 para 0. O resumo diário é testado em seis
 casos com relógio e fuso controlados (antes, às e depois das 9~h, fim do mês, mudança de hora, outro fuso). O SDK
-v0.3.0 também recebe o relógio: os testes do \emph{lease} e das novas tentativas avançam um relógio falso e esperam
+também recebe o relógio desde a v0.3.1: os testes do \emph{lease} e das novas tentativas avançam um relógio falso e esperam
 pelas respostas do agente falso, em vez de dormir, e a suite passou de 10,7 para 2,2~s. \cen{TE2} e \cen{TE3}
 cumprem-se.
 

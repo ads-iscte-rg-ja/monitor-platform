@@ -37,14 +37,14 @@ ADR; o texto completo de cada um está em \url{\Repositorio/tree/main/docs/adr}.
     0021 & O SDK escreve diretamente no \emph{buffer} SQLite do remote, cujo esquema pertence ao remote & Substituído pelo 0026 & Availability, Modifiability \\
     0022 & \emph{Outbox} transacional para os emails dos alertas & Aceite (retroativo) & Availability \\
     0023 & Chaves dos \emph{hosts} aleatórias de 256 bits, guardadas como \emph{digest} HMAC-SHA256 & Aceite (retroativo) & Security, Performance \\
-    0024 & Deteção de falhas das aplicações no remote: \emph{crash output} do \emph{runtime} e \emph{lease} por instância & Proposto & Availability, Monitorability \\
-    0025 & O SDK como fachada estável: uma API sem transporte, e o remote como único juiz de um registo & Proposto & Modifiability, Availability \\
-    0026 & Os SDKs falam com o remote por uma API gRPC local; o \emph{buffer} SQLite passa a ser interno ao remote & Proposto & Interoperability, Modifiability \\
+    0024 & Deteção de falhas das aplicações no remote: \emph{crash output} do \emph{runtime} e \emph{lease} por instância & Aceite & Availability, Monitorability \\
+    0025 & O SDK como fachada estável: uma API sem transporte, e o remote como único juiz de um registo & Aceite & Modifiability, Availability \\
+    0026 & Os SDKs falam com o remote por uma API gRPC local; o \emph{buffer} SQLite passa a ser interno ao remote & Aceite & Interoperability, Modifiability \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 Os ADR marcados como retroativos registam decisões que já estavam no código quando o trabalho começou, com a
 justificação e a evidência que as medições entretanto deram (ADR-0001). Os três últimos foram tomados depois da
-última iteração e estão implementados e medidos; ficam como propostos até a equipa os rever. O ADR-0021 mantém-se
+última iteração, e aceites com a implementação e a medição. O ADR-0021 mantém-se
 no registo, com o estado atualizado, porque uma decisão que muda dá origem a um ADR novo (ADR-0001).

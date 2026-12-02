@@ -45,7 +45,7 @@ Corre também todas as noites no GitHub Actions (\texttt{.github/workflows/e2e.y
 
 \paragraph{Conformidade dos SDKs (\cen{IO2}).}
 \begin{verbatim}
-go build -o /tmp/driver-go ./monitor-go-sdk/conformance/driver
+(cd ../monitor-go-sdk && go build -o /tmp/driver-go ./conformance/driver)
 conformance/conformar.py --driver /tmp/driver-go             # as 13 regras
 conformance/conformar.py --driver /tmp/driver-go --regra C6  # só uma
 \end{verbatim}

@@ -1,6 +1,6 @@
 # ADR-0024: Deteção de falhas das aplicações no remote: *crash output* do runtime e *lease* por instância
 
-* **Estado:** Proposto
+* **Estado:** Aceite
 * **Data:** 2026-12-02
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Availability (com Monitorability)

@@ -27,9 +27,9 @@ Processo em [ADR-0001](0001-registar-decisoes-com-adrs.md); modelo em [0000-mode
 | [0021](0021-sdk-escreve-no-buffer-do-remote.md) | O SDK escreve diretamente no *buffer* SQLite do remote, cujo esquema pertence ao remote | Substituído por [0026](0026-grpc-local-entre-sdk-e-remote.md) | Availability, Modifiability |
 | [0022](0022-outbox-transacional-para-os-emails.md) | *Outbox* transacional para os emails dos alertas | Aceite (retroativo) | Availability |
 | [0023](0023-chaves-dos-hosts-com-digest-hmac.md) | Chaves dos *hosts* aleatórias de 256 bits, guardadas como *digest* HMAC-SHA256 | Aceite (retroativo) | Security, Performance |
-| [0024](0024-detecao-de-falhas-das-aplicacoes.md) | Deteção de falhas das aplicações no remote: *crash output* do runtime e *lease* por instância | Proposto | Availability, Monitorability |
-| [0025](0025-sdk-como-fachada-estavel.md) | O SDK como fachada estável: uma API sem transporte, e o remote como único juiz de um registo | Proposto | Modifiability, Availability |
-| [0026](0026-grpc-local-entre-sdk-e-remote.md) | Os SDKs falam com o remote por uma API gRPC local; o *buffer* SQLite passa a ser interno ao remote | Proposto | Interoperability, Modifiability |
+| [0024](0024-detecao-de-falhas-das-aplicacoes.md) | Deteção de falhas das aplicações no remote: *crash output* do runtime e *lease* por instância | Aceite | Availability, Monitorability |
+| [0025](0025-sdk-como-fachada-estavel.md) | O SDK como fachada estável: uma API sem transporte, e o remote como único juiz de um registo | Aceite | Modifiability, Availability |
+| [0026](0026-grpc-local-entre-sdk-e-remote.md) | Os SDKs falam com o remote por uma API gRPC local; o *buffer* SQLite passa a ser interno ao remote | Aceite | Interoperability, Modifiability |
 
 ## Por escrever
 
