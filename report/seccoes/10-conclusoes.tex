@@ -29,7 +29,7 @@ que primeiro atinge um limite (capítulo~\ref{sec:evolucao}).
 Uma métrica de alerta nova toca um só ficheiro com código da métrica, contra três ficheiros e três camadas
 (\cen{MO1}); as regras do protocolo têm uma definição por repositório, com divergências apanhadas por testes
 (\cen{MO2}); a apresentação muda sem tocar nas camadas de baixo (\cen{MO3}); e \emph{handlers} e tempo testam-se
-sem infraestrutura nem esperas no central e no remote (\cen{TE2}, \cen{TE3}; o SDK ainda espera em tempo real).
+sem infraestrutura nem esperas (\cen{TE2}, \cen{TE3}).
 
 \paragraph{Disponibilidade (G1) e os restantes objetivos.}
 A disponibilidade ficou provada ponta a ponta (uma hora com o central em baixo, 0 perdidos e 0 duplicados,
@@ -52,4 +52,4 @@ microserviços (\dec{20}). O que o fará mudar são os gatilhos medidos do capí
 
 O plano do capítulo~\ref{sec:evolucao}, pela ordem dos gatilhos, a começar pelo armazenamento. Fica ainda por
 medir \cen{MO1} com uma pessoa sem assistência de programação, por escrever um SDK noutra linguagem por uma equipa
-que não escreveu a bateria de conformidade (\cen{IO2}), e por injetar o relógio no SDK (\cen{TE3}).
+que não escreveu a bateria de conformidade (\cen{IO2}).

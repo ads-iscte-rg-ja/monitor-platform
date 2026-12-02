@@ -369,11 +369,11 @@ do gRPC, de \dec{4} e de \dec{5}--\dec{6} por cobertura nova abaixo de 80\,\%; n
 
 \paragraph{\cen{TE2} e \cen{TE3}: \emph{handlers} e tempo.}
 Com \dec{14}, a cobertura unitária dos \emph{handlers} passou de 9,5\,\% para 95,6\,\% (alvo $\ge$ 60\,\%), em testes de
-0,2~s sem base de dados. Os \texttt{time.Sleep} nos testes do central e do remote passaram de 1 para 0. O resumo
-diário é testado em seis casos com relógio e fuso controlados (antes, às e depois das 9~h, fim do mês, mudança de
-hora, outro fuso). \cen{TE2} cumpre-se. \cen{TE3} cumpre-se em parte: o SDK v0.3.0 não tem relógio injetado, e os
-seus testes da renovação do \emph{lease} e das novas tentativas esperam em tempo real (o \emph{lease} mínimo é
-1~s), com três \texttt{time.Sleep}.
+0,2~s sem base de dados. Os \texttt{time.Sleep} nos testes passaram de 1 para 0. O resumo diário é testado em seis
+casos com relógio e fuso controlados (antes, às e depois das 9~h, fim do mês, mudança de hora, outro fuso). O SDK
+v0.3.0 também recebe o relógio: os testes do \emph{lease} e das novas tentativas avançam um relógio falso e esperam
+pelas respostas do agente falso, em vez de dormir, e a suite passou de 10,7 para 2,2~s. \cen{TE2} e \cen{TE3}
+cumprem-se.
 
 A Tabela~\ref{tab:metricas-antes-depois} compara a \emph{baseline} com o código entregue (iteração~8, depois dos
 ADR-0024 a 0026). A cobertura do SDK inclui o \emph{driver} de conformidade, uma ferramenta de teste sem testes
@@ -439,8 +439,8 @@ aceite e um gatilho no ADR-0016 (avaliação completa em \texttt{docs/seguranca/
 
 A Tabela~\ref{tab:resumo-cenarios} junta os 23 cenários do capítulo~\ref{sec:requisitos}, com a medida-alvo, o
 valor medido e o veredicto. Os valores de carga são os da medição final (iteração~7); os restantes, das
-medições indicadas em cada secção. Cumprem-se 21. \cen{SC3} cumpre-se na coordenação e não no débito, pela razão
-da secção~\ref{sec:aval-sc3}; \cen{TE3} cumpre-se no central e no remote, não no SDK.
+medições indicadas em cada secção. Cumprem-se 22; \cen{SC3} cumpre-se na coordenação e não no débito, pela razão
+da secção~\ref{sec:aval-sc3}.
 
 \begin{table}[htbp]
   \centering\small
@@ -468,7 +468,7 @@ da secção~\ref{sec:aval-sc3}; \cen{TE3} cumpre-se no central e no remote, não
     \addlinespace
     \cen{TE1} & CI em $\le$ 10~min; uma falha bloqueia o \emph{merge} & mediana 89 a 141~s, máximo 401~s; bloqueou 3 PR & \Sim \\
     \cen{TE2} & cobertura dos \emph{handlers} $\ge$ 60\,\% & 95,6\,\% & \Sim \\
-    \cen{TE3} & lógica temporal sem esperas & 0 \texttt{time.Sleep} no central e no remote; 3 no SDK & \Parc \\
+    \cen{TE3} & lógica temporal sem esperas & 0 \texttt{time.Sleep} nos testes; relógio injetado no central, no remote e no SDK & \Sim \\
     \addlinespace
     \cen{MN1} & quarentena visível em $\le$ 1 ciclo & no máximo 6,03~s, para um limite de 7~s & \Sim \\
     \cen{MN2} & \texttt{/health/ready} falha em $\le$ 2 intervalos & 503 logo após 2 intervalos & \Sim \\
