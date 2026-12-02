@@ -4,8 +4,9 @@
 \subsection{Síntese}
 
 O sistema funcionava, mas a arquitetura estava só no código e a capacidade era desconhecida. O trabalho seguiu o
-processo dos diapositivos~06: objetivos, ASR, \emph{utility tree} com 21 cenários, 20 decisões pelo ADD verificadas
-por \emph{generate and test}, cada uma ligada às táticas, às alternativas e ao cenário que a verifica, em 23 ADR. A
+processo dos diapositivos~06: objetivos, ASR, \emph{utility tree} com 23 cenários, 20 decisões pelo ADD (e três
+depois da última iteração) verificadas por \emph{generate and test}, cada uma ligada às táticas, às alternativas e ao
+cenário que a verifica, em 26 ADR. A
 arquitetura final está documentada em vistas, com o estilo justificado (\dec{20}), e as camadas são verificadas
 pelo CI.
 
@@ -14,7 +15,7 @@ pelo CI.
 \paragraph{Métricas de qualidade.}
 Todas as decisões foram avaliadas com números recolhidos automaticamente (métricas por GQM, CI partilhado com
 \emph{quality gate}, testes de carga repetíveis). Da \emph{baseline} à versão final: vulnerabilidades alcançáveis de
-91 para 0, lint de 100 para 76, violações de camadas de 1 para 0, cobertura do central com integração de 40 para
+91 para 0, lint de 100 para 71, violações de camadas de 1 para 0, cobertura do central com integração de 40 para
 68\,\% (Tabela~\ref{tab:metricas-antes-depois}), e eficácia de mutação dos \emph{services} de 87,9\,\%.
 
 \paragraph{Escalabilidade (G3).}
@@ -28,12 +29,14 @@ que primeiro atinge um limite (capítulo~\ref{sec:evolucao}).
 Uma métrica de alerta nova toca um só ficheiro com código da métrica, contra três ficheiros e três camadas
 (\cen{MO1}); as regras do protocolo têm uma definição por repositório, com divergências apanhadas por testes
 (\cen{MO2}); a apresentação muda sem tocar nas camadas de baixo (\cen{MO3}); e \emph{handlers} e tempo testam-se
-sem infraestrutura nem esperas (\cen{TE2}, \cen{TE3}).
+sem infraestrutura nem esperas no central e no remote (\cen{TE2}, \cen{TE3}; o SDK ainda espera em tempo real).
 
 \paragraph{Disponibilidade (G1) e os restantes objetivos.}
 A disponibilidade ficou provada ponta a ponta (uma hora com o central em baixo, 0 perdidos e 0 duplicados,
 \cen{AV1}) e não regrediu. A deteção de falhas passou a cumprir-se com 1\,000 \emph{hosts} (\cen{AV2}), a segurança
 foi avaliada pelo ASVS, com três riscos aceites, e um agente noutra linguagem integrou só com o contrato (\cen{IO1}).
+Uma aplicação que morre sem o dizer passou a ser reportada em segundos (\cen{AV5}), e um SDK noutra linguagem passou
+a ter um contrato e uma bateria de conformidade com que se provar (\cen{IO2}).
 
 \subsection{O que o trabalho ensinou}
 
@@ -48,4 +51,5 @@ microserviços (\dec{20}). O que o fará mudar são os gatilhos medidos do capí
 \subsection{Trabalho futuro}
 
 O plano do capítulo~\ref{sec:evolucao}, pela ordem dos gatilhos, a começar pelo armazenamento. Fica ainda por
-medir \cen{MO1} com uma pessoa sem assistência de programação.
+medir \cen{MO1} com uma pessoa sem assistência de programação, por escrever um SDK noutra linguagem por uma equipa
+que não escreveu a bateria de conformidade (\cen{IO2}), e por injetar o relógio no SDK (\cen{TE3}).

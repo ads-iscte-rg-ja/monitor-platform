@@ -23,7 +23,7 @@ A ordem da Tabela~\ref{tab:ranking} decide onde se investe o tempo e que lado ga
     5 & Monitorability & Média-alta & Sem medições não se demonstra escalabilidade, e o monitor tem de mostrar as suas próprias perdas \\
     6 & Security & Média & G5. A base já é sólida (HMAC, CSRF, bcrypt, auditoria) e o sistema não guarda dados pessoais sensíveis. Avalia-se por \emph{checklist} \\
     7 & Performance & Média, subordinada & A telemetria é assíncrona: ninguém distingue 50 de 200~ms na ingestão de uma amostra; interessa o débito sob carga crescente, medido como escalabilidade, e a latência do \emph{dashboard} \\
-    8 & Interoperability & Baixa-média & Há um único agente. O contrato fica documentado para agentes futuros \\
+    8 & Interoperability & Baixa-média & Há um único agente. O contrato fica documentado para agentes futuros. Subiu depois da última iteração, com SDKs noutras linguagens como objetivo (\cen{IO2}) \\
     9 & Usability & Baixa & Fora do âmbito de um trabalho de arquitetura; garante-se só o suporte: a separação MVC (\cen{MO3}) \\
     \bottomrule
   \end{tabularx}
@@ -80,7 +80,7 @@ linhas e as regras por \emph{host} são estimados.
 \end{table}
 
 \textbf{A ingestão nominal é trivial} (33 pedidos/s). Os problemas de escala estão em pontos concretos: escritas
-linha a linha (S2), falta de admissão na recuperação (S4), verificação de disponibilidade sequencial (S1),
+linha a linha (S2), falta de admissão na recuperação (S4), verificação de disponibilidade por páginas (S1),
 crescimento dos dados (S7) e logs sem limite (S9, S10). Por isso cada um tem uma tática localizada, e não uma
 reescrita.
 
@@ -139,6 +139,7 @@ impacto arquitetural)~\cite{bastofernandes2026}.
     Availability & Central em baixo & \cen{AV1} & (H,H) & 1~h em baixo: 0 registos perdidos, 0 duplicados \\
      & Deteção & \cen{AV2} & (H,M) & \emph{Host} sem resposta: alerta em $\le$ \emph{timeout} + 60~s, mesmo com 1\,000 \emph{hosts} \\
      & Recuperação & \cen{AV3} & (M,M) & Erro 4xx transitório: entrega retomada em $\le$ 5~min sem reiniciar o remote \\
+     & Aplicações$^{*}$ & \cen{AV5} & (H,M) & Aplicação morre sem reportar (\emph{panic}, \texttt{fatal error}, \texttt{SIGKILL}): evento no central em $\le$ 60~s; nenhum numa saída limpa \\
     \midrule
     Testability & CI & \cen{TE1} & (H,M) & \emph{Push} ou PR: CI em $\le$ 10~min; uma falha bloqueia o \emph{merge} \\
      & Isolamento & \cen{TE2} & (M,M) & \emph{Handlers} testáveis com \emph{fakes}; cobertura dos \emph{handlers} $\ge$ 60\,\% \\
@@ -152,12 +153,16 @@ impacto arquitetural)~\cite{bastofernandes2026}.
      & SSRF & \cen{SE3} & (M,M) & Verificação de disponibilidade para \emph{loopback} ou metadados de \emph{cloud}: rejeitada \\
     \midrule
     Interoperability & Novos agentes & \cen{IO1} & (L,M) & Agente noutra linguagem implementável só com o contrato publicado \\
+     & Novos SDKs$^{*}$ & \cen{IO2} & (H,M) & SDK noutra linguagem implementável só com o contrato do agente, provado pela bateria de conformidade \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
 Os (H,H) são \cen{SC1}--\cen{SC3}, \cen{SC5}, \cen{MO1}, \cen{AV1} e \cen{SE1}; \cen{AV1} e \cen{SE1} só
-precisam de ser demonstrados. A escalabilidade, com mais (H,H), é o eixo das iterações ADD.
+precisam de ser demonstrados. A escalabilidade, com mais (H,H), é o eixo das iterações ADD. Os cenários marcados
+com $^{*}$ entraram depois da última iteração: \cen{AV5}, quando se percebeu que uma aplicação podia morrer sem o
+Monitor saber, e \cen{IO2}, quando o objetivo passou a incluir aplicações de outras equipas, noutras linguagens
+(ADR-0024 e ADR-0026).
 
 \subsection{Cenários de qualidade}
 
@@ -178,7 +183,9 @@ A Tabela~\ref{tab:cenarios} detalha os cenários principais no formato de seis p
     \cen{SC5} & 1\,\% dos \emph{hosts} em rajada de 200 logs/s durante 2~min & ingestão do central & normal, 1\,000 \emph{hosts} & o \emph{host} em rajada é rejeitado por sobrecarga e guarda localmente; os outros não são afetados & atraso acrescentado pelo central p95 $<$ 5~s para os restantes \\ \addlinespace
     \cen{AV4} & aplicação em ciclo de erro gera uma rajada de logs & remote e \emph{buffer} & central indisponível & o \emph{buffer} respeita o limite; descarta primeiro INFO e WARN, e conta o que descarta & tamanho $\le$ limite; perdas só de INFO/WARN, contadas e reportadas \\ \addlinespace
     \cen{MO1} & programador recebe o pedido de uma métrica de alerta nova & módulo de alertas & desenvolvi\-mento & métrica implementada e testada sem tocar no avaliador genérico & $\le$ 1 pessoa-dia; $\le$ 3 ficheiros Go e 1 migração \\ \addlinespace
-    \cen{AV1} & falha de infraestrutura: central em baixo 1~h & remote e \emph{buffer} SQLite & aplicações continuam a registar erros & o remote guarda tudo e entrega quando o central volta & 0 perdas; 0 duplicados (teste E2E) \\
+    \cen{AV1} & falha de infraestrutura: central em baixo 1~h & remote e \emph{buffer} SQLite & aplicações continuam a registar erros & o remote guarda tudo e entrega quando o central volta & 0 perdas; 0 duplicados (teste E2E) \\ \addlinespace
+    \cen{AV5} & aplicação morre sem chamar o SDK: \emph{panic} não recuperado, \texttt{fatal error} ou \texttt{SIGKILL} & SDK e agente & normal, configuração por omissão & o agente gera \texttt{app\_crash} (PANIC, com o \emph{stack trace}) ou \texttt{app\_lost} (CRITICAL), entregue como um log & evento no central $\le$ 60~s; 1 por morte; 0 numa saída com \texttt{Close} \\ \addlinespace
+    \cen{IO2} & outra equipa escreve um SDK noutra linguagem & contrato do agente e bateria de conformi\-dade & desenvolvi\-mento, sem o código do remote & o SDK fala com o agente só pelo contrato, sem conhecer o \emph{buffer} & 13/13 regras contra um remote real; 0 alterações no remote \\
     \bottomrule
   \end{tabularx}
 \end{table}

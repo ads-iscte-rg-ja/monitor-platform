@@ -64,6 +64,8 @@ no seu ADR.
     Migrações no SQLite do remote & adiada & Recusar um \emph{buffer} incompatível é seguro enquanto não houver \emph{hosts} com dados por entregar durante uma atualização (ADR-0020) \\
     mTLS entre remote e central & adiada & Exige uma CA e o ciclo de vida dos certificados em cada \emph{host}; a chave por \emph{host} com HMAC chega ao modelo de ameaças atual (ADR-0023) \\
     Kubernetes & rejeitada & O Compose com \texttt{--scale} demonstra \cen{SC3}; é infraestrutura e não muda nenhuma decisão de arquitetura \\
+    SDK com recurso ao SQLite (ou a uma fila em disco) com o agente parado & adiada & Devolveria a durabilidade com o agente parado, mas o esquema voltaria a ser contrato de cada SDK; gatilho: perdas medidas por reinícios longos do agente (ADR-0026) \\
+    Estado de cada aplicação no \emph{dashboard} & adiada & Os eventos \texttt{app\_crash} e \texttt{app\_lost} chegam para os alertas; gatilho: precisar de ver cada aplicação \emph{online} ou perdida (ADR-0024) \\
     \bottomrule
   \end{tabularx}
 \end{table}

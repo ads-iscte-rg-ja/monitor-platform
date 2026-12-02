@@ -29,7 +29,13 @@ critério escrito antes da medição.
 \paragraph{Medir também encontrou defeitos.}
 O E2E encontrou o atraso de dois ciclos em \cen{MN1} (\dec{15}); o navegador real, o seletor de \emph{hosts}
 partido desde o início (\dec{18}); \cen{SC4}, uma migração que não terminaria numa base grande (\dec{9}); e o
-\emph{mutation testing}, limites da ingestão por testar (secção~\ref{sec:mo1}).
+\emph{mutation testing}, limites da ingestão por testar (secção~\ref{sec:mo1}). A bateria de conformidade dos SDKs
+encontrou dois antes de passar: o agente contava contra o \emph{lease} o tempo em que ele próprio esteve parado, e
+reportava como perdidas as aplicações vivas depois de um reinício; e o SDK aumentava o intervalo entre tentativas a
+cada \texttt{Log} durante uma falha, e renovava o \emph{lease} 9,7~s depois de o agente voltar, com um \emph{lease}
+de 2~s. A revisão do SDK encontrou o bloqueio da entrega por texto que não é UTF-8 (secção~\ref{sec:av1-av4}).
+Nenhum destes três aparecia nos testes de cada componente: só os testes que juntam dois componentes reais os
+mostraram.
 
 \paragraph{\emph{Trade-offs} aceites.}
 Os que mais pesam:
@@ -41,7 +47,9 @@ apagados (40~GB em 30 dias, E11);
 \item o limite do \emph{buffer} protege o disco do \emph{host}, mas perde INFO e WARN, contados e reportados, quando
 a falha é longa (\dec{19});
 \item o controlo de admissão e o \emph{bulkhead} protegem o central rejeitando trabalho, que os agentes repetem
-mais tarde: o sistema troca latência por estabilidade.
+mais tarde: o sistema troca latência por estabilidade;
+\item a API local do agente desacopla os SDKs do \emph{buffer} e permite outras linguagens, mas um registo feito com
+o agente parado fica na memória da aplicação, e perde-se se ela morrer antes de o agente voltar (ADR-0026).
 \end{itemize}
 
 \subsection{Ameaças à validade}
@@ -52,8 +60,8 @@ Gerador, central, base de dados e Prometheus partilham a máquina: os limites de
 a \emph{cache} de páginas nem a rede, que é local e sem perdas. Comparam-se iterações medidas da mesma forma.
 
 \paragraph{Carga sintética.}
-Os 1\,000 \emph{hosts} são simulados: o \emph{buffer}, a recolha e o SDK de cada um não estão sob carga. O histórico
-de \cen{SC4} é mais regular do que dados reais.
+Os 1\,000 \emph{hosts} são simulados: o \emph{buffer}, a recolha e o SDK de cada um não estão sob carga; a API do
+agente não foi medida sob carga. O histórico de \cen{SC4} é mais regular do que dados reais.
 
 \paragraph{O perfil de logs é uma hipótese.}
 Proposto pela equipa; a análise de sensibilidade (2 e 5 vezes mais logs) reduz a dependência dele.

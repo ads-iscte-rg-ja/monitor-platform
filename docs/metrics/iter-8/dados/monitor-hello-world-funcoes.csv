@@ -1,0 +1,9 @@
+pacote,ficheiro,linha,funcao,linhas,ciclomatica,cognitiva
+.,main.go,19,main,1,1,0
+.,main.go,25,cli,17,3,2
+.,main.go,43,fallback,6,2,1
+.,main.go,55,run,17,5,4
+.,main.go,73,record,14,4,1
+.,main.go,88,recordLevels,15,6,10
+.,main.go,118,die,9,3,2
+.,main.go,128,capturePanic,8,2,2
