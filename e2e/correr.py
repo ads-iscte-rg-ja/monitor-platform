@@ -309,11 +309,15 @@ def cenario_mn1(hosts: dict[str, int]) -> Cenario:
                        f" + {MARGEM_OBSERVACAO:.0f} s de observação")
     host = hosts["principal"]
     antes_central = central(host)["logs"]
-    compose("stop", "remote")
+    # Os logs entram pela API do agente (ADR-0026): o remote tem de estar a correr. Com o central
+    # em baixo ficam pendentes no buffer, onde se corrompe um antes de o remote o enviar.
+    compose("kill", "backend")
     gerar_logs("hello-world", NIVEIS)
+    compose("stop", "remote")
     # Metadados que já não são JSON: o remote recusa-se a enviá-los e põe o registo de parte
     # (como em monitor-remote/internal/sender/sender_test.go).
     sqlite("remote", "UPDATE error_logs SET metadata='not JSON' WHERE id=(SELECT MAX(id) FROM error_logs)", a_correr=False)
+    compose("up", "-d", "--wait", "--no-recreate", "backend")
     compose("up", "-d", "remote")
     esperar(lambda: buffer("remote")["quarentena"] >= 1, 60, "o remote põe o registo em quarentena")
     no_remote = time.monotonic()

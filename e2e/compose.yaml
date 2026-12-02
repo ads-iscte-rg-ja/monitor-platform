@@ -29,6 +29,8 @@ x-remote: &remote
     CENTRAL_GRPC_URL: https://nginx:3334
     SSL_CERT_FILE: /certs/ca.crt
     SQLITE_PATH: /data/buffer.db
+    # A API do agente para os SDKs (ADR-0026), no volume que o hello-world também monta.
+    AGENT_SOCKET: /data/agent.sock
     COLLECTION_INTERVAL: 5s
     STATS_POST_INTERVAL: 5s
     ERROR_POST_INTERVAL: 2s

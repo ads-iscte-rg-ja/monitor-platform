@@ -7,7 +7,7 @@ O sistema inteiro num Compose descartável, construído a partir dos repositóri
 versão publicada que o `go.mod` do hello-world fixa, como numa aplicação real:
 
 ```
-hello-world (SDK) ──escreve──▶ buffer SQLite ◀── remote ──gRPC/TLS──▶ nginx ──▶ central ──▶ PostgreSQL
+hello-world (SDK) ──gRPC, socket Unix──▶ remote (buffer SQLite) ──gRPC/TLS──▶ nginx ──▶ central ──▶ PostgreSQL
 ```
 
 O remote fala com o central por `https://`, através do balanceador (ADR-0007), como em produção: o
@@ -61,4 +61,4 @@ tamanho do ficheiro (ADR-0009), sem precisar do resto do sistema.
 | `correr.py` | condutor: prepara, arranca, provoca as falhas e verifica |
 | `compose.yaml` | o sistema; as chaves entram pelo ambiente, a configuração em `.estado/` (gerada) |
 | `nginx.conf` | o balanceador do central com TLS na ingestão gRPC |
-| `remote.Dockerfile`, `hello-world.Dockerfile` | imagens de teste (CGO para o SQLite) |
+| `remote.Dockerfile`, `hello-world.Dockerfile` | imagens de teste (o remote com CGO para o SQLite; o hello-world sem CGO) |

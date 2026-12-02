@@ -137,7 +137,8 @@ Utility
 │   ├── SE2 (M,M) XSS/clickjacking no dashboard → bloqueado por CSP e frame-ancestors
 │   └── SE3 (M,M) Health endpoint para metadados de cloud ou loopback → rejeitado
 ├── Interoperability
-│   └── IO1 (L,M) Agente noutra linguagem implementável só com o `.proto` do monitor-api (ADR-0003)
+│   ├── IO1 (L,M) Agente noutra linguagem implementável só com o `.proto` do monitor-api (ADR-0003)
+│   └── IO2 (H,M) SDK noutra linguagem implementável só com o `agent.proto` e provado pela bateria de conformidade: 13/13 regras (ADR-0026)
 └── Usability (fora do âmbito; só o suporte arquitetural, §10)
     └── US1 (M,L) Pico de 1 amostra → sem alerta se se exigir duração sustentada
 ```
@@ -171,6 +172,11 @@ A escalabilidade é o bloco com mais cenários (H,H) e é por isso o eixo do roa
 | Fonte | Estímulo | Artefacto | Ambiente | Resposta | Medida |
 |---|---|---|---|---|---|
 | Falha de infraestrutura | central em baixo 1 h | remote + buffer SQLite | apps continuam a gerar logs | o remote guarda tudo e entrega quando o central volta | 0 perdas, 0 duplicados (verificado por E2E) |
+
+**IO2: SDK noutra linguagem** (ADR-0026)
+| Fonte | Estímulo | Artefacto | Ambiente | Resposta | Medida |
+|---|---|---|---|---|---|
+| Equipa que mantém uma aplicação noutra linguagem | escreve um SDK para essa linguagem | contrato `monitor.agent.v1` + bateria de conformidade | tempo de desenvolvimento, sem acesso ao código do remote | o SDK fala com o remote só pelo contrato, sem conhecer o *buffer* | 13/13 regras de `conformance/conformar.py` contra um remote real; 0 alterações no remote |
 
 **AV5: aplicação morre sem reportar** (ADR-0024)
 | Fonte | Estímulo | Artefacto | Ambiente | Resposta | Medida |

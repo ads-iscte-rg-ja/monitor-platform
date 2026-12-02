@@ -39,19 +39,20 @@ Forças em jogo:
 
 ## Decisão
 1. **O SDK regista a instância (`Open`/`Close`).** O `monitorsdk.Open`, a entrada do SDK (ADR-0025), regista
-   a instância ao abrir o cliente:
-   * insere a instância numa nova tabela `app_instances` do *buffer* com estes campos: aplicação, ambiente, PID,
-     *start time* do processo (lido de `/proc/self/stat` no Linux), período do *lease*, `last_beat_at` e
-     `state = 'running'`;
-   * renova o *lease* (`last_beat_at`) a cada **10 s** por omissão, numa *goroutine* própria. Falhar a renovação
-     nunca faz a aplicação falhar: o erro vai só para o log;
-   * abre `<caminho do buffer>.crash/<instance_id>.log` e chama `debug.SetCrashOutput` com esse ficheiro. O
-     remote deriva o mesmo caminho a partir do seu `SQLITE_PATH`, por isso o caminho nunca é guardado na base de
-     dados. O runtime só tem um *crash output* por processo, por isso só um `Client` de cada vez pode ser dono
-     dele.
+   a instância ao abrir o cliente, através da API do agente (`Register`, ADR-0026):
+   * envia a aplicação, o ambiente, o PID, o *start time* do processo (lido de `/proc/self/stat` no Linux), o
+     *namespace* de PIDs, o período do *lease*, o nome e a versão do SDK. O remote guarda a instância numa
+     tabela nova, `app_instances`, com `state = 'running'`;
+   * renova o *lease* (`Renew`) a cada **10 s** por omissão, em segundo plano. Falhar a renovação nunca faz a
+     aplicação falhar: o erro vai para o `OnError`. Com o remote em baixo, o SDK tenta de novo com um intervalo
+     que nunca passa de metade do *lease*, para renovar logo que ele volte;
+   * escreve o *crash output* do runtime (`debug.SetCrashOutput`) no ficheiro que o `Register` devolve:
+     `<caminho do buffer>.crash/<instance_id>.log`, escolhido pelo remote. O runtime só tem um *crash output* por
+     processo, por isso só um `Client` de cada vez pode ser dono dele.
 
-   `(*Client).Close(ctx)` para a renovação, marca `state = 'stopped'` (saída limpa) e desliga o *crash
-   output*. As opções (`LeasePeriod`, `DisableCrashOutput`, `OnError`) vão no `Config` do `Open`.
+   `(*Client).Close(ctx)` para a renovação, termina a instância (`Close`: `state = 'stopped'`, saída limpa) e
+   desliga o *crash output*. As opções (`LeasePeriod`, `DisableCrashOutput`, `OnError`) vão no `Config` do
+   `Open`.
 2. **O remote vigia as instâncias.** Uma tarefa nova, `appwatch`, faz parte do *pipeline* como produtora
    (ADR-0019) e corre a cada **5 s** e no arranque. Para cada instância `running`:
    1. **o ficheiro de crash tem conteúdo** → `state = 'crashed'`. Gera um log **PANIC** com o ficheiro como
@@ -62,7 +63,9 @@ Forças em jogo:
       foi um erro fatal do runtime e remete para o *stack trace*;
    2. **o processo já não existe** (`kill(pid, 0)` devolve `ESRCH`, ou o *start time* em `/proc/<pid>/stat` não
       coincide, o que significa que o PID foi reutilizado) **ou o *lease* expirou**
-      (`agora − last_beat_at > 3 × período`) → `state = 'lost'`. Gera um log **CRITICAL**,
+      (`agora − max(last_beat_at, arranque do remote) > 3 × período`) → `state = 'lost'`. O arranque do remote
+      conta porque, enquanto ele esteve parado, ninguém podia renovar: sem isto, um remote parado mais de
+      3 *leases* reportaria como perdidas todas as aplicações vivas do *host* ao voltar. Gera um log **CRITICAL**,
       `metadata = {"kind":"app_lost","reason":"process_gone"|"lease_expired",…,"last_beat_at":…}`.
 
    A verificação do ficheiro vem primeiro: o runtime escreve o *crash output* antes de o processo terminar, por
@@ -78,16 +81,18 @@ Forças em jogo:
    A mudança de estado só se aplica se a instância ainda estiver `running` com o mesmo `last_beat_at` que foi
    lido. Assim, um `Close` ou uma renovação que aconteçam entre a leitura e a escrita prevalecem.
 
-   Uma renovação de uma instância já declarada `lost` volta a pô-la `running`: o processo esteve suspenso, não
-   morreu. A tarefa corre a cada `APP_WATCH_INTERVAL` (5 s por omissão, entre 1 s e 1 min).
+   Uma renovação (ou um registo) de uma instância já declarada `lost` volta a pô-la `running`: o processo esteve
+   suspenso, não morreu. A tarefa corre a cada `APP_WATCH_INTERVAL` (5 s por omissão, entre 1 s e 1 min).
 3. **Transporte sem mudar o contrato nem o central.** Os eventos são logs normais: seguem pelo `IngestErrors`
    (ADR-0003, ADR-0020) e as regras `error_level` existentes geram o alerta (≥ 4 para `app_lost`, 5 para
    `app_crash`). O `kind` em `metadata` permite filtrá-los no *dashboard*.
 4. **Esquema.** A tabela `app_instances` entra no `schema.sql` do remote como `CREATE TABLE IF NOT EXISTS`. É
-   aditiva: um *buffer* existente ganha-a no próximo arranque do remote, sem migração. O SDK verifica as colunas
-   de que depende, como já faz para `error_logs` (ADR-0021, ponto 2). O SDK sai como `v0.3.0`, porque a API é
-   nova e compatível. A limpeza do remote apaga as instâncias `stopped`, `crashed` e `lost` com a mesma
-   retenção dos registos entregues.
+   aditiva: um *buffer* existente ganha-a no próximo arranque do remote, sem migração. Guarda também o nome e a
+   versão do SDK de cada instância, para o operador saber que aplicações têm de atualizar. É interna ao remote:
+   o SDK só conhece a API do agente (ADR-0026). A pasta do *crash output* é criada pelo remote com `setgid` e
+   permissões 0770, e o SDK cria o seu ficheiro com 0640, para que uma aplicação no grupo do remote, mesmo com
+   outro utilizador, deixe um ficheiro que o remote consegue ler e apagar. A limpeza do remote apaga as
+   instâncias `stopped`, `crashed` e `lost` com a mesma retenção dos registos entregues.
 
 ## Fundamentação teórica
 * **Availability → Detect Faults: *Heartbeat*** (a renovação do *lease* é o batimento, e a sua falta é a falha)
@@ -97,9 +102,9 @@ Forças em jogo:
   tratar num registo com a causa e o *stack trace*.
 * ***Timeout*** com margem (3 períodos): uma renovação atrasada por uma pausa do GC ou por um disco lento não é
   uma morte.
-* **Padrão *Shared-Data*** (slide 04), como no ADR-0021: a aplicação e o remote comunicam pelo *buffer*, por
-  isso a deteção funciona mesmo que a aplicação morra com o remote parado. O remote vê o *lease* expirado quando
-  volta.
+* **O estado fica persistido no remote:** a instância e o seu *lease* estão no *buffer*, por isso a deteção
+  funciona mesmo que a aplicação morra com o remote parado. O remote vê o processo desaparecido, ou o *lease*
+  expirado, quando volta.
 * ***Lease***: a instância só é considerada viva enquanto renova. Ao contrário de um registo de "estou vivo"
   sem prazo, um *lease* expira sozinho quando quem o detém desaparece, sem precisar de cooperação.
 * **Availability → *Transactions*:** o estado, o log e a entrada na fila mudam juntos.
@@ -134,8 +139,9 @@ Forças em jogo:
     principal da aplicação).
   * **O *crash output* é global ao processo.** Se a aplicação já usar `SetCrashOutput`, o `Open` sobrepõe-se.
     Mitigação: uma opção para não o ativar (fica só o *lease*).
-  * **O acoplamento ao esquema do *buffer* cresce** (mais uma tabela partilhada com o SDK, ADR-0021). A
-    mitigação é a mesma: os testes do SDK correm contra o `schema.sql` do remote.
+  * **O contrato do agente cresce** (`Register`, `Renew`, `Close`, ADR-0026). Cada SDK noutra linguagem tem de
+    implementar o *lease* e o *crash output*. Mitigação: as regras estão no `agent.proto`, e a bateria de
+    conformidade prova-as contra um remote real.
   * **Mais escritas no SQLite:** uma renovação a cada 10 s por instância. É desprezável face às escritas de
     estatísticas e de logs, e é feita em modo WAL.
   * **Tempo de deteção:** com a configuração por omissão, um crash com PID visível chega ao central em ≤ 15 s
@@ -163,9 +169,19 @@ Forças em jogo:
   nenhum evento para o cenário `logs`, que termina com `Close`. O serviço do hello-world corre com `init: true`
   porque, como PID 1 do contentor, o kernel ignoraria o `SIGKILL` que envia a si próprio.
 
+* **Conformidade (ADR-0026):** as regras C9 (*lease*), C10 (crash), C11 (saída sem `Close`) e C13 (remote
+  parado mais de 3 *leases* sem falsos `app_lost`) provam o mesmo contra um remote real, para qualquer SDK. A
+  C13 falhava antes da correção do arranque do remote (1 `app_lost` de uma aplicação viva).
+
 **Resultado (02/12, antes da tag `v0.3.0`, com o SDK local):** todos os cenários do E2E passam. No AV5, o
 `crash` chegou ao central em 3,5 s e o `kill` em 36,1 s, ambos dentro dos 60 s. Houve exatamente um evento por
 morte e nenhum das três execuções que terminaram com `Close`. Com o hello-world noutro contentor, o PID não é
 visível, por isso o `kill` mede o caminho do *lease* (3 × 10 s + verificação + envio).
 
 ## Histórico
+* **2026-12-02 — o SDK passa a usar a API do agente (ADR-0026).** O registo, a renovação e o fim da instância
+  deixam de ser escritas do SDK no *buffer* e passam a ser chamadas gRPC ao remote; o caminho do ficheiro de
+  crash passa a vir do `Register`. A decisão (as duas camadas, os estados, os eventos) não muda. A bateria de
+  conformidade encontrou dois defeitos, corrigidos: o *lease* contava o tempo em que o remote esteve parado
+  (falsos `app_lost` depois de um reinício) e, no SDK, cada `Log` durante uma falha aumentava o intervalo entre
+  tentativas, que podia passar de 3 *leases*.

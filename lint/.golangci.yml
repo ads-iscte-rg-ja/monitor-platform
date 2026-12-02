@@ -179,6 +179,17 @@ linters:
               desc: "o watcher só escreve no buffer; o sender envia"
             - pkg: monitor-remote/internal/sender
               desc: "o watcher só escreve no buffer; o sender envia"
+        remote-agentapi:
+          # API local para os SDKs (ADR-0026): entrada do pipeline, só escreve no buffer.
+          list-mode: lax
+          files: ["**/internal/agentapi/**", "!$test"]
+          deny:
+            - pkg: monitor-remote/internal/requests
+              desc: "a API dos SDKs só escreve no buffer; o sender envia"
+            - pkg: monitor-remote/internal/sender
+              desc: "a API dos SDKs só escreve no buffer; o sender envia"
+            - pkg: monitor-remote/internal/database
+              desc: "a API dos SDKs usa o repositório, não abre a base de dados"
         remote-validation:
           list-mode: lax
           files: ["**/internal/validation/**"]

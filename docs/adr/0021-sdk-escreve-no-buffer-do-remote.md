@@ -1,6 +1,6 @@
 # ADR-0021: O SDK escreve diretamente no *buffer* SQLite do remote, cujo esquema pertence ao remote
 
-* **Estado:** Aceite (retroativo)
+* **Estado:** Substituído por ADR-0026
 * **Data:** 2026-11-21
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Availability, Modifiability
@@ -73,3 +73,7 @@ Forças em jogo:
 * E2E (ADR-0012): os erros entram pelo SDK e chegam ao central sem perdas nem duplicados (AV1).
 
 ## Histórico
+* **2026-12-02 — substituído pelo ADR-0026.** Com SDKs noutras linguagens como objetivo, o esquema do *buffer*
+  como contrato custava cada vez mais (regras e esquema reimplementados por linguagem, esquema congelado). Os
+  SDKs passam a falar com o remote por uma API gRPC local, e o *buffer* fica interno ao remote. A troca
+  principal é a durabilidade com o remote parado, discutida no ADR-0026.
