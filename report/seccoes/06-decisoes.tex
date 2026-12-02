@@ -5,8 +5,8 @@
 \label{sec:d20}
 
 \paragraph{Problema.}
-Nenhum ADR dizia que estilo o sistema segue nem porquê, a primeira decisão segundo os diapositivos~08
-(secção~\ref{sec:estilos}). O estilo estava no código desde a iteração~0 (capítulo~\ref{sec:sistema}); as falácias
+Nenhum ADR dizia que estilo o sistema segue nem porquê, uma escolha que os diapositivos~08 pedem que se faça
+com critérios explícitos (secção~\ref{sec:estilos}). O estilo estava no código desde a iteração~0 (capítulo~\ref{sec:sistema}); as falácias
 da computação distribuída e a conascência estavam tratadas, mas dispersas e sem nome.
 
 \paragraph{Decisão.}
@@ -623,13 +623,15 @@ A avaliação faz uma consulta por métrica (seis), \emph{set-based} (\dec{5}), 
       impl/.style={-{Triangle[open, length=2.5mm, width=2.5mm]}, thick, dashed, iscte}]
     \node[cls] (metric) {\textbf{«interface» Metric}
       \nodepart{second} Name(), Help()\\ValidThreshold(t)\\Breached(cond, v, t)\\Format(v), FormatThreshold(cond, t)\\Query() (sql, args)};
-    \node[cls, below left=9mm and 4mm of metric] (machine) {machineMetric\nodepart{second}cpu, ram, disk};
+    \node[cls, below left=9mm and 0mm of metric] (machine) {machineMetric\nodepart{second}cpu, ram, disk};
     \node[cls, below=9mm of metric] (errors) {errorRate, errorLevel\nodepart{second}erros por minuto; nível $\ge$};
-    \node[cls, below right=9mm and 4mm of metric] (offline) {hostOffline\nodepart{second}minutos sem contacto};
+    \node[cls, below right=9mm and 0mm of metric] (offline) {hostOffline\nodepart{second}minutos sem contacto};
+    \node[cls, right=2mm of offline, fill=white] (buffer) {bufferQuarantined\nodepart{second}quarentena (MO1)};
     \draw[impl] (machine.north) -- (metric.south west);
     \draw[impl] (errors.north) -- (metric.south);
     \draw[impl] (offline.north) -- (metric.south east);
-    \node[cls, left=16mm of metric] (reg) {registry\nodepart{second}Lookup(name) Metric\\All() []Metric\\Names() []string};
+    \draw[impl] (buffer.north) -- (metric.east);
+    \node[cls, left=13mm of metric] (reg) {registry\nodepart{second}Lookup(name) Metric\\All() []Metric\\Names() []string};
     \draw[usa] (reg) -- node[above, font=\scriptsize\rmfamily] {«create»} (metric);
     \node[cliente, above=7mm of reg.north west, anchor=south west] (svc) {AlertsService};
     \node[cliente, right=3mm of svc] (repo) {AlertsRepository};
@@ -639,7 +641,8 @@ A avaliação faz uma consulta por métrica (seis), \emph{set-based} (\dec{5}), 
     \draw[usa] (form) -- (reg);
   \end{tikzpicture}
   \caption{\dec{13} em diagrama de classes UML: as métricas de alerta como estratégias (realização a tracejado com
-triângulo), obtidas pelo nome a partir de um registo; seta a tracejado aberta = dependência («use»).}
+triângulo), obtidas pelo nome a partir de um registo; seta a tracejado aberta = dependência («use»). A branco, a
+métrica que \cen{MO1} acrescentou depois, sem tocar no resto do diagrama.}
   \label{fig:d13}
 \end{figure}
 
@@ -1113,7 +1116,7 @@ Projects (\url{\Quadro}) com um item por iteração e por decisão, ligado aos P
     % github
     \node[bpmnstart, double] (sT) at (1.1,-2.4) {};
     \draw[iscte] (sT.center) -- ++(0,0.17) (sT.center) -- ++(0.12,0);
-    \node[bpmntask] (n1) at (2.5,-2.4) {E2E noturno};
+    \node[bpmntask] (n1) at (2.5,-2.4) {E2E e conformidade noturnos};
     \node[bpmnend] (eT) at (3.85,-2.4) {};
     \node[bpmntask] (t4) at (6.7,-2.4) {CI e \emph{quality gate} do Sonar};
     \node[bpmngw, label={[g]above:CI verde?}] (g1) at (8.4,-2.4) {$\times$};
@@ -1135,7 +1138,7 @@ Projects (\url{\Quadro}) com um item por iteração e por decisão, ligado aos P
     \draw[bpmnflow] (n1) -- (eT);
   \end{tikzpicture}
   \caption{Processo de cada iteração, em BPMN: duas raias (a equipa e o GitHub), eventos de início (o temporizador
-do E2E noturno) e de fim, e portas exclusivas. O ciclo exterior é o \emph{generate and test} do ADD; o interior, o
+dos testes noturnos) e de fim, e portas exclusivas. O ciclo exterior é o \emph{generate and test} do ADD; o interior, o
 CI como porta do \texttt{main}.}
   \label{fig:processo}
 \end{figure}
