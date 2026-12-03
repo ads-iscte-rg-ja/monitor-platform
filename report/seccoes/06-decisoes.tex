@@ -796,11 +796,16 @@ linguagem (ADR-0025). \textbf{(2)} Um contrato novo no \texttt{monitor-api}, \te
 (\texttt{Register}, \texttt{Renew}, \texttt{Log}, \texttt{Close}), servido pelo remote num \emph{socket} Unix
 (ADR-0026). O remote valida cada registo à entrada com as mesmas regras que aplica antes do central, e responde na
 hora com a razão: as regras passam a existir num só sítio, e o \emph{buffer} passa a ser interno ao remote. Um texto
-que não é UTF-8 vai para quarentena em vez de bloquear o lote. \textbf{(3)} Entrega exatamente uma vez: cada
+que não é UTF-8 vai para quarentena em vez de bloquear o lote. Uma revisão posterior (03/12) encontrou o mesmo bloqueio
+com texto que o PostgreSQL do central não guarda: o carácter NUL e, nos metadados \texttt{jsonb}, o escape
+\texttt{\textbackslash u0000}, \emph{surrogates} UTF-16 soltos e números fora do \texttt{numeric}. O remote e o
+central passaram a aplicar essas regras com o mesmo ficheiro, que o CI compara nos dois repositórios. \textbf{(3)} Entrega exatamente uma vez: cada
 instância numera os seus registos e o remote guarda a última sequência aceite, na mesma transação do registo; um
 reenvio é confirmado como duplicado. \textbf{(4)} Com o remote em baixo, o SDK guarda os registos numa fila limitada
 em memória e entrega-os pela ordem quando ele volta; cheia, descarta primeiro o menos grave (como \dec{19}); o
-\texttt{Open} nunca falha por isso. \textbf{(5)} O SDK Go v0.3.0 deixa de usar SQLite e CGO. \textbf{(6)} Uma
+\texttt{Open} nunca falha por isso. \textbf{(5)} O SDK Go v0.3.0 deixa de usar SQLite e CGO e só verifica o que o transporte exige: nível
+conhecido, UTF-8 e, desde a v0.3.2, um pedido de até 256~KiB (acima disso, o gRPC recusa-o e o registo bloqueava a
+fila). \textbf{(6)} Uma
 bateria de conformidade independente da linguagem (13 regras) conduz cada SDK, por um \emph{driver} que fala JSON,
 contra um remote real, e verifica o \emph{buffer}.
 
@@ -823,7 +828,8 @@ Um registo feito com o remote parado fica na memória da aplicação, e perde-se
 voltar; antes ficava no disco. O remote reinicia em segundos, a fila é entregue em 0,6~s depois de ele voltar, e as
 perdas são contadas e reportadas no \texttt{Close}. O remote passa a ser um servidor local (só \emph{socket} Unix,
 mensagens $\le$ 256~KiB, regra \texttt{depguard} que o impede de falar com o central). Quem usa a v0.2 migra três
-linhas. \textbf{Verificação:} \cen{IO2} (secção~\ref{sec:mo1}) e o teste de quarentena do UTF-8.
+linhas. \textbf{Verificação:} \cen{IO2} (secção~\ref{sec:mo1}) e os testes de quarentena do UTF-8 e do texto que o
+PostgreSQL recusa.
 
 \subsection{Disponibilidade e monitorabilidade}
 

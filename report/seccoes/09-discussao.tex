@@ -33,9 +33,10 @@ partido desde o início (\dec{18}); \cen{SC4}, uma migração que não terminari
 encontrou dois antes de passar: o agente contava contra o \emph{lease} o tempo em que ele próprio esteve parado, e
 reportava como perdidas as aplicações vivas depois de um reinício; e o SDK aumentava o intervalo entre tentativas a
 cada \texttt{Log} durante uma falha, e renovava o \emph{lease} 9,7~s depois de o agente voltar, com um \emph{lease}
-de 2~s. A revisão do SDK encontrou o bloqueio da entrega por texto que não é UTF-8 (secção~\ref{sec:av1-av4}).
-Nenhum destes três aparecia nos testes de cada componente: só os testes que juntam dois componentes reais os
-mostraram.
+de 2~s. A revisão do SDK encontrou o bloqueio da entrega por texto que não é UTF-8 (secção~\ref{sec:av1-av4})
+e, uma revisão depois, por texto que o PostgreSQL do central não guarda e por registos acima do limite do gRPC
+(secção~\ref{sec:sdk}). Nenhum aparecia nos testes de cada componente: estão todos na fronteira entre dois
+componentes reais, e só os testes que os juntam, ou a revisão dessa fronteira, os mostraram.
 
 \paragraph{\emph{Trade-offs} aceites.}
 Os que mais pesam:

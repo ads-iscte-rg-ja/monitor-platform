@@ -1,6 +1,7 @@
 # Conformidade dos SDKs (ADR-0026): cada SDK, conduzido pelo seu driver, contra um monitor-remote
 # real construído a partir do main. Corre todas as noites, à mão e quando a bateria muda; um SDK
-# novo acrescenta-se à matriz.
+# novo acrescenta-se à matriz. Verifica também que o central e o remote aplicam as mesmas regras
+# de texto (job regras-texto).
 name: conformance
 
 on:
@@ -14,6 +15,23 @@ permissions:
   contents: read
 
 jobs:
+  regras-texto:
+    name: Regras de texto (central = remote)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: monitor-platform}
+      - uses: actions/checkout@v7
+        with: {repository: ads-iscte-rg-ja/monitor-central, path: monitor-central}
+      - uses: actions/checkout@v7
+        with: {repository: ads-iscte-rg-ja/monitor-remote, path: monitor-remote}
+      # O storable.go tem de ser igual nos dois, tirando a linha do package: se divergirem, o remote
+      # aceita um registo que o central recusa (e que bloquearia a entrega), ou recusa um que ele guardaria.
+      - run: |
+          diff -u <(tail -n +2 monitor-central/internal/services/storable.go) \
+                  <(tail -n +2 monitor-remote/internal/validation/storable.go)
+
   conformidade:
     name: Conformidade (${{ matrix.sdk }})
     runs-on: ubuntu-latest
