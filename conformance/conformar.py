@@ -252,11 +252,13 @@ def c4_invalido(c: Contexto) -> dict:
         ("stack trace acima de 64 KiB", {"level": "ERROR", "message": "x", "stack_trace": "s" * 65537}),
         ("metadados que não são JSON", {"level": "ERROR", "message": "x", "metadata": "{"}),
         ("momento no futuro", {"level": "ERROR", "message": "x", "created_at": futuro}),
+        # Acima de MaxMessageBytes o gRPC não o leva: guardado na fila, bloquearia todos os seguintes.
+        ("registo acima de 256 KiB", {"level": "PANIC", "message": "x", "stack_trace": "s" * (256 * 1024)}),
     ]:
         recusa(c.driver.pedir("log", **campos), "invalid_record", descricao)
     ok(c.driver.pedir("log", level="ERROR", message="x" * 16384, stack_trace="s" * 65536), "um registo nos limites")
     exigir(len(c.remote.logs()) == 1, "só o registo válido entra no buffer")
-    return {"recusados": 6}
+    return {"recusados": 7}
 
 
 def c5_close(c: Contexto) -> dict:

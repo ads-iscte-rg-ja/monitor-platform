@@ -40,7 +40,7 @@ Cada regra corre num remote novo. Lease de 2 s (exceto C9); o remote verifica as
 | **C1** | `open` regista uma instância `running` com o PID do processo do driver, o nome e a versão do SDK que o driver declara em `hello`, o lease pedido e a aplicação e o ambiente sem espaços à volta |
 | **C2** | `log` grava o nível (sem distinguir maiúsculas), a mensagem, o stack trace, os metadados e o momento enviados; sem detalhes, stack trace nulo, metadados `{}`; a aplicação e o ambiente vêm do `open` |
 | **C3** | 30 registos seguidos chegam todos, uma vez, pela ordem |
-| **C4** | o que o remote recusa (nível desconhecido, mensagem vazia ou acima de 16 KiB, stack trace acima de 64 KiB, metadados que não são JSON, momento no futuro) chega à aplicação como `invalid_record` e não entra no buffer; um registo exatamente nos limites entra |
+| **C4** | o que o remote recusa (nível desconhecido, mensagem vazia ou acima de 16 KiB, stack trace acima de 64 KiB, metadados que não são JSON, momento no futuro, registo acima de 256 KiB, que o gRPC não leva) chega à aplicação como `invalid_record` e não entra no buffer; um registo exatamente nos limites entra |
 | **C5** | `close` deixa a instância `stopped`; um `log` depois dele é `closed`; uma saída limpa não gera eventos |
 | **C6** | com o remote a reiniciar, 5 registos feitos com ele parado ficam em espera (`stats`) e são entregues quando volta: uma vez, pela ordem, com o momento original |
 | **C7** | `open` não falha com o remote em baixo; o SDK regista-se e entrega o que guardou quando ele arranca |
