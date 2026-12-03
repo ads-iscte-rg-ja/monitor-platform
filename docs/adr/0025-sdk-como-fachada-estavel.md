@@ -105,3 +105,17 @@ logo, e não mais tarde, que um registo nunca vai chegar.
   inválido e envia o válido no mesmo ciclo. Antes da correção: 0 enviados.
 
 ## Histórico
+* **2026-12-03 — correção: o mesmo defeito, com texto que o PostgreSQL não guarda.** A consequência "um
+  registo que o remote aceita é sempre entregável" não se cumpria por inteiro. O remote aceitava texto em UTF-8
+  que o PostgreSQL do central recusa: o carácter NUL (em `text`) e, nos metadados (`jsonb`), o escape
+  `\u0000`, *surrogates* UTF-16 soltos e números fora do `numeric` (mais de 131.072 algarismos antes da vírgula
+  ou 16.383 depois); e o central aceitava datas antes do ano 1, que o `timestamptz` recusa. O INSERT falhava e o
+  central respondia `INTERNAL` ao lote inteiro, que o remote repete para sempre: um registo destes bloqueava
+  todos os erros do *host*, como o UTF-8. Os limites foram confirmados num PostgreSQL 16 (valores no limite
+  aceites, um acima recusado). Correção nos dois lados, com as mesmas regras: o remote recusa-os na API do
+  agente (`INVALID_ARGUMENT`) e o *sender* põe em quarentena os que já estão no *buffer*
+  (`TestUnstorableTextIsQuarantinedInsteadOfBlockingDelivery`); o central rejeita-os como erro de registo, que o
+  remote põe em quarentena (`TestErrorsPostgreSQLCannotStoreAreRecordErrors`). O *crash output* do ADR-0024
+  troca cada NUL por `?`. As regras estão no `storable.go`, igual no remote e no central exceto na linha do
+  `package`; o job `regras-texto` do workflow de conformidade compara-os, para que os dois
+  lados não possam divergir. O contrato (`agent.proto`) passou a enumerá-las.

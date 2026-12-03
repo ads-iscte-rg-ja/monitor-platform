@@ -161,7 +161,7 @@ def ato1(hosts: dict[str, int], interativo: bool) -> None:
 
 def ato2(hosts: dict[str, int], interativo: bool) -> None:
     titulo(2, "Uma aplicação regista erros", "1,5 min",
-           "SDK v0.3.1 → API local do agente (gRPC, socket Unix, ADR-0026) → buffer → central (gRPC/TLS, ADR-0003)")
+           "SDK v0.3.2 → API local do agente (gRPC, socket Unix, ADR-0026) → buffer → central (gRPC/TLS, ADR-0003)")
     host = hosts["principal"]
     antes = e2e.central(host)["logs"]
     diz("O hello-world usa o SDK: Open, 5 cópias de cada nível (INFO … PANIC) e Close. Não sabe nada do central.")

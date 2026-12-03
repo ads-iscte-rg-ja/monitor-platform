@@ -264,7 +264,8 @@ um envio e que não marca como entregue nada que o central não tenha gravado. \
 
 Desde o ADR-0026 os logs do E2E entram pela API do agente, e o cenário voltou a passar (02/12: 50 logs gerados
 durante a falha, 100 entregues, 0 perdidos, 0 duplicados). A ameaça a \cen{AV1} que a revisão do SDK encontrou, um
-log com texto que não é UTF-8 a bloquear toda a entrega, está descrita e corrigida na secção~\ref{sec:sdk}.
+log com texto que não é UTF-8 a bloquear toda a entrega, está descrita e corrigida na secção~\ref{sec:sdk}, tal
+como a mesma ameaça com texto que o PostgreSQL do central não guarda e com registos acima do limite do gRPC.
 
 \paragraph{\cen{AV5}: uma aplicação morre sem reportar.}
 No E2E, o hello-world morre de duas formas, sem chamar o SDK: um \emph{panic} numa \emph{goroutine} e um

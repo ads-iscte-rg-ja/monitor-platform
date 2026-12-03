@@ -133,3 +133,16 @@ desempenho de registar um erro tem de continuar desprezável para a aplicação.
 * **Contrato:** `buf lint` e `buf breaking` contra o `main` sem erros.
 
 ## Histórico
+* **2026-12-03 — correção: um registo que o gRPC não leva já não fica na fila (SDK v0.3.2).** Um registo acima de
+  `MaxMessageBytes` (256 KiB codificado) não passa no transporte: o gRPC recusa-o com `RESOURCE_EXHAUSTED`, que o
+  contrato classificava como transitório. O SDK guardava-o e repetia-o para sempre, e a fila é entregue por
+  ordem: ficavam bloqueados todos os registos seguintes, PANIC incluídos, até a aplicação terminar. O ponto 5
+  passa a ser: o SDK verifica o nível, o UTF-8 e o tamanho do pedido codificado, porque são as três coisas que o
+  transporte exige; as outras regras continuam a ser só do remote. Um registo nos limites do remote ocupa cerca
+  de 112 KiB, pelo que só um registo inválido chega aos 256 KiB. O contrato (`agent.proto`, sem mudança de
+  tipos) passou a dizer que `RESOURCE_EXHAUSTED` é um registo inválido, a não repetir; o SDK trata-o como
+  `INVALID_ARGUMENT`. Verificação: `TestLogRefusesARecordTheTransportCannotCarry` e
+  `TestNewPendingRefusesWhatGRPCCannotCarry` (o maior registo aceite continua a caber com a instância e a
+  sequência nos valores máximos); a regra C4 da bateria recusa agora 7 registos, entre eles um de 256 KiB. Na
+  mesma data, as regras de texto que o PostgreSQL do central exige passaram a ser verificadas na API do agente
+  (ver ADR-0025, Histórico).

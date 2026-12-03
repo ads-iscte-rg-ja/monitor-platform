@@ -6,10 +6,10 @@
 ▸ Seis contentores: PostgreSQL, central, nginx com TLS na ingestão gRPC, o agente do host e a aplicação.
 $ docker compose ps
 SERVICE    STATUS
-backend    Up 6 seconds (healthy)
-nginx      Up 4 seconds
-postgres   Up 10 seconds (healthy)
-remote     Up 2 seconds
+backend    Up 9 seconds (healthy)
+nginx      Up 6 seconds
+postgres   Up 12 seconds (healthy)
+remote     Up 5 seconds
 
 ▸ O dashboard está em http://localhost:8080. Mostrar a página Hosts: o host-demo está online e a enviar estatísticas.
 ┌─ Estado ────────────────────────────────────────────────────────────────────────────────────────
@@ -19,14 +19,14 @@ remote     Up 2 seconds
 
 ════════════════════════════════════════════════════════════════════════════════════════════════════
   ATO 2 · Uma aplicação regista erros   (1,5 min)
-  SDK v0.3.1 → API local do agente (gRPC, socket Unix, ADR-0026) → buffer → central (gRPC/TLS, ADR-0003)
+  SDK v0.3.2 → API local do agente (gRPC, socket Unix, ADR-0026) → buffer → central (gRPC/TLS, ADR-0003)
 ════════════════════════════════════════════════════════════════════════════════════════════════════
 ▸ O hello-world usa o SDK: Open, 5 cópias de cada nível (INFO … PANIC) e Close. Não sabe nada do central.
 $ docker compose run hello-world -scenario logs -count 5
-✔ 25 logs no central 1.6 s depois (o agente envia a cada 2 s na demo, 10 s por omissão)
+✔ 25 logs no central 2.7 s depois (o agente envia a cada 2 s na demo, 10 s por omissão)
 ┌─ Depois do caminho feliz ───────────────────────────────────────────────────────────────────────
 │ HOST (buffer SQLite do remote)   logs:    25   pendentes:    0   entregues:    25   quarentena: 0   instâncias: stopped 1
-│ CENTRAL (PostgreSQL)              logs:    25   estatísticas:    1   quarentena vista: 0   app_crash: 0   app_lost: 0   incidentes: 0
+│ CENTRAL (PostgreSQL)              logs:    25   estatísticas:    2   quarentena vista: 0   app_crash: 0   app_lost: 0   incidentes: 0
 └─────────────────────────────────────────────────────────────────────────────────────────────────
 ▸ Mostrar http://localhost:8080/errors (filtrar por hello-world) e /alerts: o PANIC simulado abriu o incidente da regra 'Erro crítico ou pior' (avaliada a cada 15 s).
 
@@ -40,18 +40,18 @@ $ docker compose kill backend
 $ docker compose run hello-world -count 10
 ┌─ Com o central em baixo: os logs esperam no buffer do host ─────────────────────────────────────
 │ HOST (buffer SQLite do remote)   logs:    75   pendentes:   50   entregues:    25   quarentena: 0   instâncias: stopped 2
-│ CENTRAL (PostgreSQL)              logs:    25   estatísticas:    1   quarentena vista: 0   app_crash: 0   app_lost: 0   incidentes: 0
+│ CENTRAL (PostgreSQL)              logs:    25   estatísticas:    2   quarentena vista: 0   app_crash: 0   app_lost: 0   incidentes: 0
 └─────────────────────────────────────────────────────────────────────────────────────────────────
 $ docker compose logs remote | tail
-  remote-1  | remote-agent: 2026/12/02 23:17:48 agent started; agent API=/data/agent.sock; collection interval=5s; stats post interval=5s; error post in
-  remote-1  | remote-agent: 2026/12/02 23:17:49 machine status stored locally: id=1
-  remote-1  | remote-agent: 2026/12/02 23:17:51 agent API: instance 1 of hello-world/testing registered (pid 7, sdk go 0.3.1)
-  remote-1  | remote-agent: 2026/12/02 23:17:53 agent API: instance 2 of hello-world/testing registered (pid 7, sdk go 0.3.1)
+  remote-1  | remote-agent: 2026/12/03 21:49:45 machine status stored locally: id=1
+  remote-1  | remote-agent: 2026/12/03 21:49:50 agent API: instance 1 of hello-world/testing registered (pid 7, sdk go 0.3.2)
+  remote-1  | remote-agent: 2026/12/03 21:49:51 machine status stored locally: id=2
+  remote-1  | remote-agent: 2026/12/03 21:49:54 agent API: instance 2 of hello-world/testing registered (pid 7, sdk go 0.3.2)
 $ docker compose up -d backend
-✔ buffer vazio 0.1 s depois do regresso (o backoff do agente decide quando tenta)
+✔ buffer vazio 2.9 s depois do regresso (o backoff do agente decide quando tenta)
 ┌─ Depois do regresso ────────────────────────────────────────────────────────────────────────────
 │ HOST (buffer SQLite do remote)   logs:    75   pendentes:    0   entregues:    75   quarentena: 0   instâncias: stopped 2
-│ CENTRAL (PostgreSQL)              logs:    75   estatísticas:    2   quarentena vista: 0   app_crash: 0   app_lost: 0   incidentes: 1
+│ CENTRAL (PostgreSQL)              logs:    75   estatísticas:    3   quarentena vista: 0   app_crash: 0   app_lost: 0   incidentes: 1
 └─────────────────────────────────────────────────────────────────────────────────────────────────
   Integridade, registo a registo: entregues pelo agente 75, no central 75, perdidos 0, duplicados 0, sem origem no buffer 0
 ▸ No relatório o mesmo teste corre com 1 h de falha, no GitHub: 0 perdidos, 0 duplicados (Tabela AV1).
@@ -62,16 +62,16 @@ $ docker compose up -d backend
 ════════════════════════════════════════════════════════════════════════════════════════════════════
 ▸ 1) Um panic numa goroutine, que ninguém recupera: o processo morre sem chamar o SDK.
 $ docker compose run hello-world -scenario crash
-✔ PANIC app_crash no central em 4.8 s (limite de AV5: 60 s)
+✔ PANIC app_crash no central em 3.3 s (limite de AV5: 60 s)
   mensagem: application crashed: panic: intentional tester crash (not recovered)
   stack trace: panic: intentional tester crash (not recovered)…
 ▸ 2) Um SIGKILL: não há crash output. O agente não vê o PID (outro contentor), só o lease: 3 × 10 s sem renovar.
 $ docker compose run hello-world -scenario kill
 ▸ Enquanto esperamos (~35 s): com o PID visível, no mesmo host, deteta-se em ~1 s (bateria de conformidade, C11).
-✔ CRITICAL app_lost no central em 36.2 s
+✔ CRITICAL app_lost no central em 35.9 s
 ┌─ Depois das duas mortes ────────────────────────────────────────────────────────────────────────
 │ HOST (buffer SQLite do remote)   logs:    77   pendentes:    0   entregues:    77   quarentena: 0   instâncias: crashed 1, lost 1, stopped 2
-│ CENTRAL (PostgreSQL)              logs:    77   estatísticas:    9   quarentena vista: 0   app_crash: 1   app_lost: 1   incidentes: 1
+│ CENTRAL (PostgreSQL)              logs:    77   estatísticas:   10   quarentena vista: 0   app_crash: 1   app_lost: 1   incidentes: 1
 └─────────────────────────────────────────────────────────────────────────────────────────────────
 ▸ As execuções que terminaram com Close (atos 2 e 3) não geraram eventos: 'stopped' no buffer.
 
@@ -90,7 +90,7 @@ $ docker compose up -d remote-intruso   (com a chave revogada)
 ════════════════════════════════════════════════════════════════════════════════════════════════════
 ▸ Com o central em baixo, a aplicação regista 5 logs; corrompo um no buffer (metadados que já não são JSON).
 $ sqlite3 buffer.db "UPDATE error_logs SET metadata='not JSON' WHERE id=(SELECT MAX(id) …)"
-✔ o central viu o registo em quarentena 5.1 s depois (≤ 1 ciclo de estatísticas); os outros 4 chegaram
+✔ o central viu o registo em quarentena 0.9 s depois (≤ 1 ciclo de estatísticas); os outros 4 chegaram
 ┌─ Depois da quarentena ──────────────────────────────────────────────────────────────────────────
 │ HOST (buffer SQLite do remote)   logs:    82   pendentes:    0   entregues:    81   quarentena: 1   instâncias: crashed 1, lost 1, stopped 3
 │ CENTRAL (PostgreSQL)              logs:    81   estatísticas:   11   quarentena vista: 1   app_crash: 1   app_lost: 1   incidentes: 1
@@ -106,6 +106,6 @@ $ sqlite3 buffer.db "UPDATE error_logs SET metadata='not JSON' WHERE id=(SELECT 
 $ conformance/conformar.py --driver driver-go --regra C6 --regra C10
 PASSA  C6   Com o remote a reiniciar, a fila é entregue uma vez, pela ordem  {"entrega_s": 0.6}
 PASSA  C10  Um erro não tratado é reportado como app_crash  {"detecao_s": 1.0, "mensagem": "application crashed: panic: conformance crash"}
-todas as regras passam; resultado: monitor-platform/conformance/resultados/go-0.3.1-20261202-231858.json
+todas as regras passam; resultado: monitor-platform/conformance/resultados/go-0.3.2-20261203-215055.json
 ▸ As 13 regras correm todas as noites no GitHub, numa matriz com uma linha por SDK.
 ✔ fim da demo
