@@ -8,9 +8,11 @@ Desenho de Software (ADS). A razão de existir deste repositório está no
 | Repositório | Papel |
 |---|---|
 | `monitor-central` | Servidor central: ingestão, dashboard, alertas, PostgreSQL |
-| `monitor-remote` | Agente em cada host: recolha e entrega com buffer SQLite |
-| `monitor-go-sdk` | Biblioteca para as aplicações escreverem logs no buffer |
+| `monitor-remote` | Agente em cada host: recolha e entrega com buffer SQLite, API local para os SDKs |
+| `monitor-api` | Contratos gRPC: ingestão (remote → central) e API do agente (SDK → remote) |
+| `monitor-go-sdk` | Biblioteca para as aplicações Go reportarem erros e mortes ao agente do host |
 | `monitor-hello-world` | Aplicação de exemplo que usa o SDK |
+| `monitor-demo` | Demo ao vivo: aplicação web monitorizada pelo SDK, com o remote e o central em Docker |
 | **`monitor-platform`** | **Este repositório** |
 
 ## Estrutura
@@ -19,11 +21,14 @@ Desenho de Software (ADS). A razão de existir deste repositório está no
 .github/workflows/
   go-ci.yml          workflow reutilizável: higiene, lint, testes, integração, govulncheck, SonarQube Cloud
   self-check.yml     CI deste repositório: actionlint, validação do lint, compilação do relatório
+  e2e.yml            testes ponta a ponta, todas as noites
+  conformance.yml    bateria de conformidade de cada SDK, todas as noites
 lint/.golangci.yml   configuração única do golangci-lint (inclui as regras de camadas de todo o sistema)
 scripts/ci-local.sh  as mesmas verificações do CI, para correr localmente
 scripts/medir.py     mede os 4 repositórios e gera as tabelas do relatório (docs/metrics/)
 templates/           ficheiros a copiar para cada repositório (ci.yml, dependabot.yml, sonar-project.properties)
 e2e/                 testes ponta a ponta com os 4 componentes (Docker Compose)
+conformance/         bateria de conformidade dos SDKs contra um remote real (ADR-0026)
 loadtest/            testes de carga k6 e geração das tabelas do relatório
 tools/codemetrics/   acoplamento entre pacotes (Martin) e complexidade por função
 docs/

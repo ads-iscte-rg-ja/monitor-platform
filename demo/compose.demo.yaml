@@ -1,6 +1,0 @@
-# Só para a demo (demo/demo.py): por cima de e2e/compose.yaml, publica o dashboard do central
-# no loopback, para o abrir no browser. O resto do sistema é o do E2E (ADR-0012).
-services:
-  backend:
-    ports:
-      - "127.0.0.1:8080:3333"
