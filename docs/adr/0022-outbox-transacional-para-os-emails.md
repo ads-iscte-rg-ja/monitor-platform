@@ -1,11 +1,11 @@
 # ADR-0022: *Outbox* transacional para os emails dos alertas
 
-* **Estado:** Aceite (retroativo)
+* **Estado:** Aceite
 * **Data:** 2026-11-21
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Availability
 * **Cenários relacionados:** AV2 (o alerta tem de chegar a quem está de serviço); SC3 (várias instâncias)
-* **Decisão do plano:** nenhuma (anterior ao plano; o ADR-0001 cita-a como decisão implícita).
+* **Nota:** decisão fundadora (ADR-0001).
 
 ## Contexto
 Quando um alerta dispara, o central cria um incidente (`alert_events`) e envia um email por SMTP. O email é

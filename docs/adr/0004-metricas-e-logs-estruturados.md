@@ -4,18 +4,17 @@
 * **Data:** 2026-11-19
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Monitorability (habilita Scalability)
-* **Cenários relacionados:** SC1–SC5 (medidas dos testes de carga), MN2; lacunas S8, A3
-* **Decisão do plano:** D4 (`../PLANO_MELHORIAS.md` §7.2)
+* **Cenários relacionados:** SC1–SC5 (medidas dos testes de carga), MN2
 
 ## Contexto
-O central não expõe nenhuma métrica de execução (lacuna S8). As medidas dos cenários de escalabilidade
-(p95 da ingestão, rejeições por sobrecarga, atraso de ingestão, CPU, uso do pool de ligações) não se
-conseguem observar no servidor, só do lado do cliente de carga. Sem elas não se distingue *onde* está o
-estrangulamento, e as decisões D5–D8 não se podem avaliar. Os logs são texto livre
-(`log.Logger`), sem identificador de pedido nem de host (lacuna A3): não se filtram nem se correlacionam.
+A escalabilidade é o atributo com mais peso (H,H), e os seus cenários só se verificam medindo: p95 da ingestão,
+rejeições por sobrecarga, atraso de ingestão, CPU e uso do *pool* de ligações. Do lado do cliente de carga vê-se a
+latência, mas não *onde* está o estrangulamento (base de dados, CPU, *jobs*), e sem isso não se avaliam as decisões
+de escala (ADR-0005 a ADR-0007). Os logs também têm de servir para diagnosticar: com texto livre, sem
+identificador de pedido nem de *host*, não se filtram nem se correlacionam.
 
-Na primeira versão do plano o Prometheus estava adiado. A decisão mudou porque o ASR mudou: a
-escalabilidade passou a (H,H) e passou a precisar de medição (ADD, passo 4: rever o que falta tratar).
+Numa primeira priorização, o Prometheus ficara para mais tarde. A decisão mudou quando a escalabilidade subiu a
+(H,H) e passou a precisar de medição no servidor (ADD, passo 4: rever o que falta tratar).
 
 ## Decisão
 1. **Métricas Prometheus** (`prometheus/client_golang`, registo próprio, não o global) no pacote
@@ -29,7 +28,7 @@ escalabilidade passou a (H,H) e passou a precisar de medição (ADD, passo 4: re
    | `monitor_http_request_duration_seconds{route,method,status}` | histograma | latência do dashboard (SC2, SC4) |
    | `monitor_job_duration_seconds{job}`, `monitor_job_failures_total{job}`, `monitor_job_last_success_timestamp_seconds{job}` | histograma, contador, gauge | duração e saúde dos *jobs* de fundo (MN2) |
    | `monitor_email_outbox_pending` | gauge | backlog de notificações |
-   | `go_sql_*` | gauges/contadores | pool de ligações à base de dados (S4) |
+   | `go_sql_*` | gauges/contadores | pool de ligações à base de dados |
    | `go_*`, `process_*` | | memória, *goroutines*, CPU do processo (SC1) |
 
    As *labels* têm cardinalidade limitada: rotas pelo padrão (`/hosts/{id}`) e não pelo caminho, e nunca
@@ -39,8 +38,8 @@ escalabilidade passou a (H,H) e passou a precisar de medição (ADD, passo 4: re
 3. **Logs estruturados com `log/slog`** em JSON (`LOG_FORMAT=json|text`, `LOG_LEVEL`). Os pedidos HTTP
    são registados com `request_id`, rota, estado e duração; os pedidos de ingestão gRPC que falham, com
    `host_id`, método e código (os bem-sucedidos só em `debug`, para 1.000 hosts não gerarem dezenas de
-   linhas por segundo). O `log.Logger` existente passa a escrever através do mesmo *handler*, para todas
-   as linhas saírem no mesmo formato sem alterar cada chamada.
+   linhas por segundo). O `log.Logger` da biblioteca padrão escreve através do mesmo *handler*, para todas
+   as linhas saírem no mesmo formato.
 4. **Perfil Compose `observability`** (Prometheus + Grafana com a fonte de dados já configurada), só para
    os testes de carga e demonstrações; não arranca por omissão.
 
@@ -58,16 +57,15 @@ escalabilidade passou a (H,H) e passou a precisar de medição (ADD, passo 4: re
 | Só medir do lado do k6 | Dá a latência vista pelo cliente, mas não *onde* está o estrangulamento (BD, CPU, jobs) |
 | `/metrics` no router do dashboard | Ficaria atrás do proxy público e misturado com a sessão; exigiria autenticação própria |
 | Host como *label* | 1.000 hosts × métricas = cardinalidade que degrada o próprio Prometheus; o detalhe por host vai para os logs |
-| Reescrever todas as chamadas a `log.Printf` | Muitas alterações sem valor arquitetural; o `log.Logger` sobre `slog` dá o mesmo formato |
 
 ## Consequências
-* **Positivas:** as medidas de SC1–SC5 passam a observar-se no servidor; os logs filtram-se por pedido e
-  por host; o custo é nulo quando ninguém lê `/metrics`.
+* **Positivas:** as medidas de SC1–SC5 observam-se no servidor; os logs filtram-se por pedido e por host;
+  o custo é nulo quando ninguém lê `/metrics`.
 * **Negativas / trade-offs:** cada pedido paga a atualização de alguns contadores (ordem dos
   microssegundos); a métrica do outbox faz uma consulta à BD por *scrape* (a cada 15 s, com *timeout*);
-  as linhas antigas de `log.Printf` saem em JSON mas só com a mensagem, sem campos estruturados.
+  as linhas escritas com `log.Printf` saem em JSON mas só com a mensagem, sem campos estruturados.
 
 ## Verificação
 * Teste que faz *scrape* de `/metrics` e encontra as métricas acima, com os valores esperados depois de
   pedidos de ingestão (aceites, duplicados, rejeitados) e de uma execução de *job* falhada.
-* Durante os testes de carga (D10), as medidas de SC1–SC5 são lidas do Prometheus.
+* Durante os testes de carga, as medidas de SC1–SC5 são lidas do Prometheus.

@@ -1,12 +1,11 @@
 # ADR-0020: *Store-and-forward* em SQLite no remote, com entrega *at-least-once* e recibos de deduplicação no central
 
-* **Estado:** Aceite (retroativo)
+* **Estado:** Aceite
 * **Data:** 2026-11-21
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Availability
 * **Cenários relacionados:** AV1, AV3, AV4, SC2; MN1
-* **Decisão do plano:** nenhuma (anterior ao plano). Os ADR-0003, 0009, 0010 e 0011 constroem sobre esta decisão
-  sem a justificar (ADR-0001).
+* **Nota:** decisão fundadora (ADR-0001); os ADR-0003, 0009, 0010 e 0011 constroem sobre ela.
 
 ## Contexto
 O objetivo G1 do sistema é não perder telemetria quando o central está em baixo ou inacessível. A aplicação
@@ -54,7 +53,7 @@ Forças em jogo:
 |---|---|
 | Enviar diretamente, sem *buffer* | Tudo o que é gerado com o central em baixo perde-se: falha G1 e AV1 por definição |
 | *Buffer* em memória | Perde-se com o reinício do remote ou do *host*, que é frequente durante um incidente |
-| Ficheiro de *log* com *append* (por exemplo, JSON Lines) | Simples, mas o estado por registo (enviado, em quarentena, tentativas), o descarte por severidade e o acesso concorrente da aplicação (ADR-0021) teriam de ser reinventados sobre um ficheiro. O SQLite dá isso com transações |
+| Ficheiro de *log* com *append* (por exemplo, JSON Lines) | Simples, mas o estado por registo (enviado, em quarentena, tentativas), o descarte por severidade e as escritas concorrentes teriam de ser reinventados sobre um ficheiro. O SQLite dá isso com transações |
 | *Broker* local (NATS, MQTT, RabbitMQ) no *host* | Mais um serviço a instalar, a configurar e a manter vivo em cada *host* monitorizado, consumindo os recursos que o Monitor devia proteger |
 | *Exactly-once* com confirmação em duas fases | Exige coordenar dois sistemas por registo. O *at-least-once* com recibos idempotentes dá o mesmo resultado observável (0 duplicados) sem coordenação |
 | Deduplicar pelo conteúdo (*hash* do registo) | Dois erros iguais e legítimos (o mesmo *timeout* duas vezes) seriam fundidos num só |
@@ -64,22 +63,21 @@ Forças em jogo:
   * **AV1 cumprido**, ponta a ponta: 1 h com o central em baixo, 0 registos perdidos e 0 duplicados (ADR-0012,
     3.603 s).
   * **SC2:** os 441.000 registos de 1 h de *backlog* de 1.000 *hosts* são entregues sem perdas nem duplicados
-    (iter-3 a iter-5).
-  * Um central lento não bloqueia a aplicação: ela escreve localmente e continua (ADR-0021).
+    (relatório, capítulo 6).
+  * Um central lento não bloqueia a aplicação: ela só fala com o agente local, que grava e responde (ADR-0026).
 * **Negativas / *trade-offs*:**
-  * **Ocupa disco no *host*** durante uma falha longa. É o risco S9, tratado pelo limite do ADR-0009 (AV4:
+  * **Ocupa disco no *host*** durante uma falha longa. É tratado pelo limite do ADR-0009 (AV4:
     nunca passa o limite e só perde INFO/WARN, contados).
   * **O central guarda os recibos para sempre**, para que um reenvio tardio não crie um duplicado:
-    `telemetry_receipts` ocupa 40 GB em 30 dias com 1.000 *hosts* (ADR-0017). **Gatilho:** quando passar o
+    `telemetry_receipts` ocupa 40 GB em 30 dias com 1.000 *hosts* (ADR-0017). **Gatilho (E11):** quando passar o
     tamanho das tabelas de dados, limitar os recibos à idade máxima de um registo no *buffer*.
   * **O esquema do *buffer* não tem migrações:** um ficheiro incompatível é recusado no arranque, em vez de
-    ser convertido (plano §9, adiado até haver *hosts* em produção com dados por entregar durante uma
-    atualização).
+    ser convertido (adiado até haver *hosts* em produção com dados por entregar durante uma atualização).
   * **Dados mais antigos chegam por último**, por desenho: depois de uma falha longa, o *dashboard* fica
     completo do presente para o passado.
 
 ## Verificação
-Já verificada pelos cenários que dependem dela: **AV1** (E2E de 1 h: 0 perdas, 0 duplicados), **SC2**
+Verificada pelos cenários que dependem dela: **AV1** (E2E de 1 h: 0 perdas, 0 duplicados), **SC2**
 (recuperação com 1.000 *hosts*), **AV3** (retoma sem reinício, ADR-0011) e **AV4** (limite do *buffer*,
 ADR-0009). Testes: atomicidade registo + fila no remote, recibos idempotentes no central
 (`TestNumericIDsHostScopeAndIdempotency`, `TestRetentionIsBoundedPreservesPendingAndRetryReceipts`).

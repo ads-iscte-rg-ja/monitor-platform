@@ -6,15 +6,16 @@
 * **Cenários relacionados:** TE1, MO2
 
 ## Contexto
-O sistema está dividido em 4 repositórios Go (`monitor-central`, `monitor-remote`, `monitor-go-sdk`,
-`monitor-hello-world`) que precisam das **mesmas** verificações de qualidade: formatação, lint com os
+O sistema está dividido em repositórios Go (`monitor-central`, `monitor-remote`, `monitor-go-sdk`,
+`monitor-hello-world` e, mais tarde, `monitor-api`) que precisam das **mesmas** verificações de qualidade: formatação, lint com os
 mesmos limites, testes com `-race`, vulnerabilidades e SonarQube Cloud. Há também artefactos que não
 pertencem a nenhum repositório, porque dizem respeito ao **sistema inteiro**: testes E2E, testes de carga,
 regras de dependência entre camadas, ADRs e o relatório de ADS.
 
-Na baseline (2026-11-18) não havia CI, e os testes de integração do central estiveram partidos sem
-ninguém dar por isso. Os artefactos transversais estavam previstos em `monitor-ws/`, que não é um
-repositório git, por isso perder-se-iam.
+Sem um CI comum, cada repositório acabaria com verificações e limites diferentes, e uma regressão (por
+exemplo, testes de integração partidos) podia passar despercebida. Os artefactos transversais não têm um
+repositório natural: a pasta de trabalho onde os repositórios estão clonados lado a lado não é um repositório
+git, por isso perder-se-iam.
 
 ## Decisão
 Criar o repositório `monitor-platform` com:
@@ -24,15 +25,15 @@ Criar o repositório `monitor-platform` com:
 * `scripts/ci-local.sh`: as mesmas verificações, para correr localmente;
 * `templates/`: o que o GitHub obriga a ter em cada repo (`ci.yml`, `dependabot.yml`, `sonar-project.properties`);
 * `e2e/`, `loadtest/`, `tools/`: testes e ferramentas do sistema inteiro;
-* `docs/`: plano, ADRs e medições; `report/`: relatório de ADS em LaTeX.
+* `docs/`: ADRs, medições e avaliação de segurança; `report/`: relatório de ADS em LaTeX.
 
 Os repositórios consomem uma **versão** do pipeline (tag `v1`, movida deliberadamente) e não o `main`.
 
 ## Fundamentação teórica
-* **Abstract Common Services** (modifiability): o que é comum aos 4 repos fica num só sítio.
+* **Abstract Common Services** (modifiability): o que é comum aos repositórios fica num só sítio.
 * **Increase Cohesion**: CI, testes de sistema e documentação de arquitetura mudam pelas mesmas razões.
 * **Restrict Dependencies** + versionamento: os repos dependem de uma interface versionada (`@v1`), por isso
-  uma alteração no CI não parte os 4 pipelines ao mesmo tempo.
+  uma alteração no CI não parte todos os pipelines ao mesmo tempo.
 * **Implementation structure** (allocation view, slide 02): mapeamento explícito dos elementos para repositórios.
 * As regras `depguard` tornam a tática **Restrict Dependencies** executável. É uma verificação automática
   de que *"an implementation conforms to the specified architecture"* (slide 02).
@@ -40,9 +41,9 @@ Os repositórios consomem uma **versão** do pipeline (tag `v1`, movida delibera
 ## Alternativas consideradas
 | Alternativa | Porque foi rejeitada |
 |---|---|
-| Copiar o pipeline para os 4 repos | 4 cópias divergem; cada mudança tem de ser feita 4 vezes (o mesmo problema que D12 resolve no código) |
+| Copiar o pipeline para cada repositório | As cópias divergem; cada mudança tem de ser feita N vezes (o mesmo problema que o ADR-0015 resolve no código) |
 | Workflow reutilizável dentro do `monitor-central` | O CI e os testes de sistema não pertencem ao central; acoplaria a infraestrutura de todos a um componente |
-| **Monorepo** com os 4 repos | Elimina a duplicação de raiz e permite mudanças atómicas ao contrato, mas perde a separação deliberada de módulos (`GOWORK=off` no central, ciclo de vida próprio do SDK), obriga a reescrever o histórico a 3 semanas do prazo e coincidiria com outras alterações em curso no mesmo código. Fica como evolução possível |
+| **Monorepo** com todos os componentes | Elimina a duplicação de raiz e permite mudanças atómicas ao contrato, mas perde a separação deliberada de módulos (`GOWORK=off` no central, ciclo de vida e versões próprios do SDK e do contrato, que outras equipas consomem). Fica como evolução possível |
 | Composite action para o setup do Go | Os passos de setup são 2 linhas; a action acrescentava mais uma referência versionada a manter (YAGNI) |
 
 ## Consequências
@@ -59,10 +60,10 @@ Os repositórios consomem uma **versão** do pipeline (tag `v1`, movida delibera
     preciso uma GitHub App). Isto é coerente com a decisão de tornar todos os repos públicos.
 
 ## Verificação
-* Os 4 repositórios correm o pipeline através de `go-ci.yml@v1` (TE1).
+* Os repositórios de código correm o pipeline através de `go-ci.yml@v1` (TE1).
 * `golangci-lint config verify` e `actionlint` passam no CI do próprio `monitor-platform` (`self-check.yml`).
-* Validação local a 2026-11-18: a configuração deteta a violação real `handlers → database`
-  (`monitor-central/internal/handlers/health.go:8`) e não dá falsos positivos entre repos.
+* Validação a 2026-11-18: a configuração deteta uma violação real `handlers → database`
+  (`monitor-central/internal/handlers/health.go`, entretanto corrigida) e não dá falsos positivos entre repos.
 
 ## Histórico
 * **2026-11-19, correção:** a consequência sobre repositórios públicos foi reescrita. Dizia que o *workflow*

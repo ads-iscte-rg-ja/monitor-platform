@@ -4,21 +4,19 @@
 * **Data:** 2026-11-19
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Scalability (com Availability)
-* **Cenários relacionados:** SC3; lacunas S5, S6
-* **Decisão do plano:** D8 (`../PLANO_MELHORIAS.md` §7.2)
+* **Cenários relacionados:** SC3
 
 ## Contexto
-SC3 pede que o débito suba ao acrescentar instâncias do central e que cada *job* de fundo corra numa só.
-Hoje, cada instância corre todos os *jobs* (S5) e conta as tentativas de login na sua memória (S6).
+SC3 pede que o débito suba ao acrescentar instâncias do central e que cada *job* de fundo corra numa só. Sem
+coordenação, cada instância correria todos os *jobs* e contaria as tentativas de login na sua memória.
 
-A análise do código mostrou que os *jobs* já são **corretos** com várias instâncias, porque cada um é
-idempotente: a retenção usa um *lock* transacional, o *outbox* usa `FOR UPDATE SKIP LOCKED`, um alerta só
+Os *jobs* são **corretos** com várias instâncias, porque cada um é idempotente: a retenção usa um *lock* transacional, o *outbox* usa `FOR UPDATE SKIP LOCKED`, um alerta só
 abre um incidente (índice único), o resumo diário tem chave de deduplicação e o resultado de uma verificação
-de saúde só é gravado se for mais recente do que o anterior. O problema de S5 é o **custo**: com N instâncias,
-cada *host* recebe N verificações de saúde a cada 30 s e as regras de alerta são avaliadas N vezes. Já S6 é um
-problema de segurança: com N instâncias, o limite de tentativas de login passa a ser N vezes maior.
+de saúde só é gravado se for mais recente do que o anterior. O problema dos *jobs* é o **custo**: com N instâncias,
+cada *host* receberia N verificações de saúde a cada 30 s e as regras de alerta seriam avaliadas N vezes. O do
+login é de segurança: com N instâncias, o limite de tentativas de login seria N vezes maior.
 
-O desenho revelou um terceiro problema, que o plano não previa: atrás de um balanceador, todos os pedidos
+Há um terceiro problema, que só aparece com o balanceador: atrás dele, todos os pedidos
 chegam ao central com o endereço do balanceador. O limite **por IP** passaria a ser um limite global, e um
 atacante bloquearia o login a todos os utilizadores.
 
@@ -34,7 +32,7 @@ atacante bloquearia o login a todos os utilizadores.
    usada para garantir a correção: se a ligação de liderança cair a meio de uma execução, outra instância
    pode começar antes de a primeira acabar, e a idempotência de cada *job* torna essa sobreposição inofensiva.
 3. **`APP_ROLE=all|web|worker`.** `web` serve o HTTP e a ingestão gRPC e não corre *jobs*; `worker` corre os
-   *jobs* e serve apenas `/health`. Por omissão é `all`, e o *deploy* de uma instância fica como estava.
+   *jobs* e serve apenas `/health`. Por omissão é `all`: uma instância sozinha não precisa de configuração extra.
 4. **Limitador de login no PostgreSQL.** A tabela `login_attempts` guarda uma janela fixa de um minuto por
    chave (IP e conta, com *hash* SHA-256). Cada tentativa faz um único `INSERT … ON CONFLICT DO UPDATE` para as
    duas chaves, por isso o limite é o mesmo qualquer que seja o número de instâncias. O login é raro, e um
@@ -42,14 +40,14 @@ atacante bloquearia o login a todos os utilizadores.
    simultâneo continua local, porque protege o CPU de cada instância.
 5. **Proxies de confiança (`TRUSTED_PROXIES`).** Só os pedidos que chegam de um endereço desta lista têm o
    IP do cliente lido de `X-Forwarded-For`, e o nginx substitui esse cabeçalho em vez de lhe acrescentar
-   valores. Sem configuração, o comportamento anterior mantém-se: o cabeçalho nunca é lido.
+   valores. Sem configuração, o cabeçalho nunca é lido.
 6. **nginx como balanceador**, no Compose (`docker compose up --scale backend=3`), para o HTTP e para o gRPC.
    Usa `grpc_pass`: o nginx termina o HTTP/2 do agente e distribui **cada pedido**, e não cada ligação, pelas
-   instâncias. O `upstream` volta a resolver o nome do serviço, o que lhe permite encontrar as réplicas
+   instâncias. O `upstream` resolve de novo o nome do serviço, o que lhe permite encontrar as réplicas
    criadas pelo `--scale`, e retira uma instância que falha durante algum tempo (verificação passiva). As
    sessões já estão no PostgreSQL, por isso não é preciso *sticky sessions*.
-7. **`POSTGRES_MAX_OPEN_CONNS` passa a 20 por omissão** (por isso `INGEST_MAX_INFLIGHT` passa a 12). Três
-   instâncias usam no máximo 60 das 100 ligações do PostgreSQL.
+7. **`POSTGRES_MAX_OPEN_CONNS` é 20 por omissão** (por isso `INGEST_MAX_INFLIGHT` é 12). Três instâncias usam
+   no máximo 60 das 100 ligações do PostgreSQL. Os testes de carga usam 25 por instância (75 com três).
 
 ## Fundamentação teórica
 * **Performance → *Increase Resources*, *Maintain Multiple Copies of Computations***: as instâncias web são
@@ -65,7 +63,7 @@ atacante bloquearia o login a todos os utilizadores.
 | Alternativa | Porque foi rejeitada |
 |---|---|
 | Coordenador externo (etcd, Consul, Redis) | Mais uma peça de infraestrutura; o PostgreSQL já oferece *locks* com a semântica certa |
-| Um *lock* por execução (`pg_try_advisory_xact_lock`, como a retenção já fazia) | Os temporizadores das instâncias não estão sincronizados: cada uma obtém o *lock* noutro momento, e o *job* corre N vezes por ciclo |
+| Um *lock* por execução (`pg_try_advisory_xact_lock`) | Os temporizadores das instâncias não estão sincronizados: cada uma obtém o *lock* noutro momento, e o *job* corre N vezes por ciclo |
 | Separar já os *jobs* num serviço próprio | `APP_ROLE=worker` dá o mesmo isolamento sem mais um binário nem mais um repositório |
 | Redis para o limitador de login | Mais uma dependência por uma operação rara; o PostgreSQL chega |
 | Balanceador de nível 4 (TCP) | O gRPC mantém uma ligação HTTP/2 por agente: cada agente ficaria preso a uma instância, e o balanceamento seria por ligação e não por pedido |
@@ -73,10 +71,10 @@ atacante bloquearia o login a todos os utilizadores.
 
 ## Consequências
 * **Positivas:** o débito pode subir com mais instâncias. Cada *job* tem um único executor e um substituto
-  automático. O limite de login é igual com 1 ou N instâncias. O *deploy* de uma instância não muda.
+  automático. O limite de login é igual com 1 ou N instâncias. Uma instância sozinha não precisa de configuração extra.
 * **Negativas / *trade-offs*:**
   * O PostgreSQL continua a ser um **ponto único** (falha e capacidade), aceite para 1.000 hosts; as réplicas
-    e a alta disponibilidade da base de dados ficam como evolução (plano §8, E4).
+    e a alta disponibilidade da base de dados ficam como evolução (E4).
   * Cada instância usa uma ligação do *pool* para a liderança.
   * A troca de líder depende de o PostgreSQL detetar que a sessão morreu. Se o processo termina, isso é
     imediato; numa partição de rede, depende do *keepalive* TCP do servidor.

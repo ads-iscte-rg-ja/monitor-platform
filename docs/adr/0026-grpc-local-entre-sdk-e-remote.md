@@ -1,11 +1,11 @@
-# ADR-0026: Os SDKs falam com o remote por uma API gRPC local; o *buffer* SQLite passa a ser interno ao remote
+# ADR-0026: Os SDKs falam com o remote por uma API gRPC local; o *buffer* SQLite é interno ao remote
 
 * **Estado:** Aceite
 * **Data:** 2026-12-02
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Interoperability, Modifiability (com Availability)
-* **Cenários relacionados:** IO2 (novo), MO2, AV1, AV5
-* **Decisão do plano:** nenhuma. **Substitui o ADR-0021.**
+* **Cenários relacionados:** IO2, MO2, AV1, AV5
+* **Substitui:** ADR-0021
 
 ## Contexto
 Desde o ADR-0021, o SDK escrevia diretamente no *buffer* SQLite do remote. O contrato entre os dois era o
