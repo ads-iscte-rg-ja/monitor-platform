@@ -49,7 +49,7 @@ enviam os emails e aplicam a retenção. O operador usa o \emph{dashboard} no \e
   \node[pt] at ($(pg.south east)+(1mm,-1mm)$) {5};
   \node[pt] at ($(smtp.north east)+(1mm,1mm)$) {6};
 \end{tikzpicture}
-\caption{Arquitetura final em diagrama de implantação UML: componentes sobre os nós. Linha cheia = caminho de
+\caption{Arquitetura do sistema em diagrama de implantação UML: componentes sobre os nós. Linha cheia = caminho de
 comunicação, com o protocolo (a aplicação só fala com o agente local, ADR-0026); seta a tracejado = dependência
 (escrita e leitura no \emph{buffer}, \emph{probe} de saúde, recolha de métricas); [N] = multiplicidade; círculo
 vermelho = ponto das vistas de qualidade
@@ -61,7 +61,7 @@ vermelho = ponto das vistas de qualidade
 \label{sec:estilo}
 
 O sistema é \textbf{distribuído}, com duas unidades de \emph{deployment}, e cada uma tem o estilo que serve os seus
-atributos (ADR-0019):
+atributos, segundo os estilos e os critérios de decisão de~\cite{richards2020} (ADR-0019):
 \begin{itemize}
   \item o \textbf{agente} é um \emph{pipeline} com um \emph{pipe} persistente. A recolha, a API local dos SDKs e a
         vigilância das aplicações produzem registos; o \emph{buffer} SQLite guarda-os; os \emph{workers} de envio
@@ -89,8 +89,8 @@ gatilho de a ingestão e o \emph{dashboard} competirem pelo CPU (E3, capítulo~\
 \emph{broker} acrescentaria latência, indireção e mais um ponto de falha.
 
 \paragraph{O que a distribuição obriga a tratar.}
-Entre o agente e o central há uma rede, e cada pressuposto falso sobre ela tem uma resposta no desenho
-(Tabela~\ref{tab:falacias}). Não há transações distribuídas: o agente e o central têm cada um a sua, e o recibo
+Entre o agente e o central há uma rede, e cada pressuposto falso sobre ela, as falácias da computação
+distribuída~\cite{richards2020}, tem uma resposta no desenho (Tabela~\ref{tab:falacias}). Não há transações distribuídas: o agente e o central têm cada um a sua, e o recibo
 idempotente fecha a lacuna entre elas, tal como a \emph{outbox} transacional faz com os emails (ADR-0022). Os logs
 são estruturados, mas não se correlacionam entre o agente e o central; é uma lacuna assumida, com o gatilho E6
 (OpenTelemetry).
@@ -179,7 +179,7 @@ usar e a regra que o garante, para que a arquitetura se leia no código.
 
 \begin{table}[htbp]
   \centering\small
-  \caption{Vista de módulos final: os pacotes, a sua camada e o que estão proibidos de usar (regras do \texttt{depguard})}
+  \caption{Vista de módulos: os pacotes, a sua camada e o que estão proibidos de usar (regras do \texttt{depguard})}
   \label{tab:modulos-final}
   \begin{tabularx}{\linewidth}{lL{0.3\linewidth}Y}
     \toprule

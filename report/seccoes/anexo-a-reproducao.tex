@@ -6,6 +6,11 @@ repositórios clonados ao lado (como em \texttt{monitor-ws/}). Requisitos: Go (a
 Docker com Compose, Python~3 e \texttt{openssl}. Os resultados ficam em \texttt{docs/metrics/}, numa pasta por medição; as
 medições deste relatório estão em \texttt{iter-6/}, \texttt{iter-7/} e \texttt{iter-8/}.
 
+As tabelas do capítulo~\ref{sec:avaliacao} não são escritas à mão: \texttt{loadtest/tabelas.py} e
+\texttt{scripts/medir.py} geram-nas (\texttt{aval-*.tex}) a partir dos dados de cada medição, e
+\texttt{make dados ITER=iter-7} e \texttt{make dados ITER=iter-8}, em \texttt{report/}, copiam-nas para o
+relatório.
+
 \paragraph{Verificações do CI, localmente.}
 \begin{verbatim}
 cd ../monitor-central && ../monitor-platform/scripts/ci-local.sh

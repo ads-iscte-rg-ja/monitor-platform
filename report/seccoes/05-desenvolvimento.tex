@@ -132,14 +132,14 @@ o ponta a ponta e a bateria de conformidade, correm todas as noites sobre o \tex
 \subsection{Decisões e processo}
 \label{sec:processo}
 
-Cada decisão de arquitetura fica num ADR antes do código (ADR-0001), com o contexto, a teoria que a fundamenta, as
+Cada decisão de arquitetura fica num ADR, no mesmo PR que o código (ADR-0001), com o contexto, a teoria que a fundamenta, as
 alternativas rejeitadas, as consequências e a forma de verificação. Os ADR vivem no \texttt{monitor-platform},
 porque dizem respeito ao sistema inteiro (ADR-0002), e nunca se reescrevem: uma decisão que muda dá um ADR novo, que
 substitui o anterior.
 
 O processo é iterativo, à medida de duas pessoas (Figura~\ref{fig:processo}). Cada ciclo tem um objetivo, uma ou duas
 decisões e os cenários que as provam; o \emph{backlog} é ordenado pela \emph{utility tree}; e a revisão de cada ciclo
-é uma medição, que decide o que se segue. Uma definição de feito comum vale para todos os itens: ADR antes do código,
+é uma medição, que decide o que se segue. Uma definição de feito comum vale para todos os itens: o ADR no mesmo PR,
 as verificações do CI corridas localmente, cobertura do código novo de pelo menos 80\,\%, prova do cenário em
 \texttt{docs/metrics/}, relatório atualizado e PR com o CI verde. O trabalho organiza-se num quadro do GitHub
 Projects (\url{\Quadro}), com um ramo por item.

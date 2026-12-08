@@ -25,6 +25,13 @@ O gerador de carga, o central, a base de dados e o Prometheus partilham a máqui
 sistema medido, mas não o disco, a \emph{cache} de páginas nem a rede, que é local e sem perdas. Os números absolutos
 valem para esta máquina.
 
+\paragraph{Medições anteriores às últimas decisões.}
+As medições de carga são de 21/11/2026, anteriores à API local do agente (ADR-0024 a ADR-0026) e às regras de texto
+que o agente aplica à entrada. Não as invalidam: o gerador de carga fala com o central pelo contrato de ingestão,
+sem passar pelo agente nem pelo SDK, e do lado do central só mudou a recusa de texto que o PostgreSQL não guarda,
+que a carga não gera. O que mudou no agente e no SDK está coberto pelo teste ponta a ponta e pela bateria de
+conformidade, que correm todas as noites sobre o \texttt{main}.
+
 \paragraph{Carga sintética.}
 Os 1\,000 \emph{hosts} são simulados: o \emph{buffer}, a recolha e o SDK de cada um não estão sob carga, e a API local
 do agente não foi medida sob carga. O histórico de \cen{SC4} é mais regular do que dados reais.

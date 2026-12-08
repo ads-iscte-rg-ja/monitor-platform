@@ -7,8 +7,9 @@ numa \emph{utility tree}.
 
 \subsection{Prioridades}
 
-A ordem da Tabela~\ref{tab:ranking} decide onde se investe e que lado ganha quando dois atributos entram em
-conflito.
+Os atributos seguem o modelo de qualidade da ISO/IEC~25010~\cite{iso25010} e o vocabulário de~\cite{bass2012}, com
+os nomes em inglês. A ordem da Tabela~\ref{tab:ranking} decide onde se investe e que lado ganha quando dois
+atributos entram em conflito.
 
 \begin{table}[htbp]
   \centering\small
@@ -76,7 +77,7 @@ intervalos, o \emph{timeout}, a concorrência e as ligações são os do código
     \emph{Backlog} após 1~h em baixo & 120\,000 estatísticas + 90/s × 3\,600~s de logs & $\approx$435\,000 linhas \\
     \emph{Probes} com metade dos \emph{hosts} sem resposta & 500 × 5~s de \emph{timeout} a cada 30~s & $\approx$83 \emph{probes} em curso em média \\
     Alertas resolvidos regra a regra & 1\,000 \emph{hosts} × $\sim$6 regras, a cada 15~s & até 400 UPDATE/s só para resolver alertas \\
-    Ligações à base de dados com 3 instâncias & 3 × 25 & 75 das 100 permitidas por omissão \\
+    Ligações à base de dados com 3 instâncias & 3 × 20 (\emph{pool} por omissão) & 60 das 100 permitidas por omissão \\
     \bottomrule
   \end{tabularx}
 \end{table}
