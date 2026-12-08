@@ -21,19 +21,16 @@ Processo em [ADR-0001](0001-registar-decisoes-com-adrs.md); modelo em [0000-mode
 | [0015](0015-fonte-unica-das-regras-de-dominio.md) | Uma fonte única por repositório para os níveis de log e o endereço do central | Aceite | Modifiability |
 | [0016](0016-endurecimento-por-checklist-asvs.md) | Endurecimento por *checklist* (ASVS 5.0 N1): cabeçalhos, CSP, Tailwind local e guarda SSRF | Aceite | Security |
 | [0017](0017-consultas-limitadas-e-bulkhead-do-dashboard.md) | Com 30 dias de dados, consultas do *dashboard* com custo limitado e um *bulkhead* no *pool*; particionar só se a retenção o exigir | Aceite | Scalability, Performance |
-| [0018](0018-postgresql-base-de-dados-unica-do-central.md) | PostgreSQL como base de dados única do central, para a telemetria e para o resto | Aceite (retroativo) | Scalability, Availability, Modifiability |
-| [0019](0019-estilo-arquitetural.md) | Estilo arquitetural: agentes *store-and-forward* e um central monolítico em camadas, replicado sobre uma base de dados partilhada | Aceite (retroativo) | todos |
-| [0020](0020-store-and-forward-em-sqlite-no-remote.md) | *Store-and-forward* em SQLite no remote, com entrega *at-least-once* e recibos de deduplicação no central | Aceite (retroativo) | Availability |
+| [0018](0018-postgresql-base-de-dados-unica-do-central.md) | PostgreSQL como base de dados única do central, para a telemetria e para o resto | Aceite | Scalability, Availability, Modifiability |
+| [0019](0019-estilo-arquitetural.md) | Estilo arquitetural: agentes *store-and-forward* e um central monolítico em camadas, replicado sobre uma base de dados partilhada | Aceite | todos |
+| [0020](0020-store-and-forward-em-sqlite-no-remote.md) | *Store-and-forward* em SQLite no remote, com entrega *at-least-once* e recibos de deduplicação no central | Aceite | Availability |
 | [0021](0021-sdk-escreve-no-buffer-do-remote.md) | O SDK escreve diretamente no *buffer* SQLite do remote, cujo esquema pertence ao remote | Substituído por [0026](0026-grpc-local-entre-sdk-e-remote.md) | Availability, Modifiability |
-| [0022](0022-outbox-transacional-para-os-emails.md) | *Outbox* transacional para os emails dos alertas | Aceite (retroativo) | Availability |
-| [0023](0023-chaves-dos-hosts-com-digest-hmac.md) | Chaves dos *hosts* aleatórias de 256 bits, guardadas como *digest* HMAC-SHA256 | Aceite (retroativo) | Security, Performance |
+| [0022](0022-outbox-transacional-para-os-emails.md) | *Outbox* transacional para os emails dos alertas | Aceite | Availability |
+| [0023](0023-chaves-dos-hosts-com-digest-hmac.md) | Chaves dos *hosts* aleatórias de 256 bits, guardadas como *digest* HMAC-SHA256 | Aceite | Security, Performance |
 | [0024](0024-detecao-de-falhas-das-aplicacoes.md) | Deteção de falhas das aplicações no remote: *crash output* do runtime e *lease* por instância | Aceite | Availability, Monitorability |
 | [0025](0025-sdk-como-fachada-estavel.md) | O SDK como fachada estável: uma API sem transporte, e o remote como único juiz de um registo | Aceite | Modifiability, Availability |
-| [0026](0026-grpc-local-entre-sdk-e-remote.md) | Os SDKs falam com o remote por uma API gRPC local; o *buffer* SQLite passa a ser interno ao remote | Aceite | Interoperability, Modifiability |
+| [0026](0026-grpc-local-entre-sdk-e-remote.md) | Os SDKs falam com o remote por uma API gRPC local; o *buffer* SQLite é interno ao remote | Aceite | Interoperability, Modifiability |
 
-## Por escrever
-
-**Retroativos:** nenhum por escrever (o ADR-0019 cobre o monólito em camadas, os *jobs* dentro do processo, Go
-e a interface feita no servidor).
-
-**Novas:** nenhuma (todas as decisões D1–D20 do plano têm ADR).
+Os ADR 0018 a 0023 registam as decisões fundadoras do sistema (base de dados, estilo, *store-and-forward*,
+SDK, *outbox* e chaves dos *hosts*), de que os restantes dependem. Uma decisão substituída fica no registo,
+marcada como tal, com a ligação para a que a substitui.
