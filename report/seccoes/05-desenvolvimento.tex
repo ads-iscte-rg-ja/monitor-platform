@@ -12,7 +12,8 @@ Cada métrica foi escolhida por \emph{Goal--Question--Metric}~\cite{basili1994}:
 que concretiza um atributo (Tabela~\ref{tab:gqm}). As de execução são as medidas dos cenários; as de código são
 \emph{proxies} da manutenção e da testabilidade. Uma métrica com um limite objetivo para cada alteração é um
 \emph{gate}; as outras acompanham-se como tendência, como o acoplamento, que não tem um valor certo. Os \emph{gates} dos
-testes e das vulnerabilidades bloqueiam o \emph{merge}; os do lint, por agora, só reportam (secção~\ref{sec:pipeline}).
+testes e das vulnerabilidades bloqueiam o \emph{merge}; os do lint e do SonarQube Cloud, por agora, só reportam
+(secção~\ref{sec:pipeline}).
 
 \begin{table}[htbp]
   \centering\small
@@ -74,7 +75,7 @@ de uma ferramenta pode mudar as contagens sem o código mudar.
     Necessidade & Escolha & Porquê & Rejeitadas \\
     \midrule
     Lint e métricas de código & golangci-lint v2.15.0 & Agrega os \emph{linters} da Tabela~\ref{tab:gqm} num só passo, com uma configuração única para os cinco repositórios de código, igual no portátil e no CI & Cada \emph{linter} isolado: mais configuração e resultados inconsistentes \\
-    Acoplamento e complexidade de todas as funções & codemetrics (própria, ${\sim}250$ linhas, só biblioteca padrão) & Ca, Ce, I, A e D por pacote e a ciclomática de \emph{todas} as funções, em CSV para as tabelas & Não há ferramenta Go mantida para as métricas de Martin; o golangci-lint só reporta as funções acima do limite \\
+    Acoplamento e complexidade de todas as funções & codemetrics (própria, ${\sim}300$ linhas, só biblioteca padrão) & Ca, Ce, I, A e D por pacote e a ciclomática de \emph{todas} as funções, em CSV para as tabelas & Não há ferramenta Go mantida para as métricas de Martin; o golangci-lint só reporta as funções acima do limite \\
     Segunda opinião, histórico, PR & SonarQube Cloud & Motor e regras diferentes do lint; analisa SQL, JavaScript e HTML; \emph{quality gate} no código novo; histórico público & SonarQube \emph{self-hosted}: mais um serviço a manter \\
     Vulnerabilidades & govulncheck v1.10.0 + Dependabot & Base oficial do Go; só reporta o que é alcançável no grafo de chamadas. O Dependabot propõe as atualizações & Só alertas do Dependabot: reportam tudo o que está no \texttt{go.mod}, mesmo o inalcançável \\
     Testes de carga & k6 & Cenários em código, \emph{thresholds} (p95, \% de erros) que decidem o resultado, imagem Docker & JMeter: cenários em XML/GUI. Locust: \emph{thresholds} não nativos. vegeta: só taxa constante \\
@@ -113,11 +114,14 @@ todos os componentes, o que torna \emph{Restrict Dependencies} uma verificação
 
 \paragraph{O que bloqueia um \emph{merge}.}
 O \texttt{main} de cada repositório só aceita \emph{pull requests}, com as verificações de higiene, testes,
-integração e vulnerabilidades verdes. O lint corre em todos os PR e conta só as \emph{issues} novas
-(\texttt{only-new-issues}), mas hoje reporta sem bloquear (\texttt{lint-blocking: false}). O \emph{quality gate} do
-SonarQube Cloud exige, no código novo, cobertura de pelo menos 80\,\%, duplicação até 3\,\% e classificação A em
-fiabilidade e segurança. Medir o código novo, e não o total, deixa a qualidade subir à medida que o código é tocado,
-sem um \emph{gate} absoluto que falharia por código que ninguém está a mudar.
+integração e vulnerabilidades verdes. O lint e o SonarQube Cloud correm em todos os PR, mas hoje só reportam: com
+\texttt{lint-blocking: false}, o lint mostra todas as \emph{issues} sem falhar o PR, e o CI não espera pelo
+\emph{quality gate} do Sonar. Com \texttt{lint-blocking: true}, o lint passa a contar só as \emph{issues} novas
+(\texttt{only-new-issues}) e a bloquear, e o CI espera pelo \emph{quality gate}. O \emph{quality gate} exige, no
+código novo, cobertura de pelo menos 80\,\%, duplicação até 3\,\% e classificação A em fiabilidade e segurança.
+Medir o código novo, e não o total, deixa a qualidade subir à medida que o código é tocado, sem um \emph{gate}
+absoluto que falharia por código que ninguém está a mudar. Ligar o \texttt{lint-blocking} é o passo que falta a
+\cen{TE1}; até lá, a regra da equipa é não juntar \emph{issues} novas nem baixar a cobertura do código novo.
 
 \paragraph{\emph{Trade-off}: acoplamento à plataforma.}
 Um erro no \emph{workflow} partilhado partiria os cinco repositórios de uma vez. Por isso os repositórios usam uma
@@ -132,14 +136,14 @@ o ponta a ponta e a bateria de conformidade, correm todas as noites sobre o \tex
 \subsection{Decisões e processo}
 \label{sec:processo}
 
-Cada decisão de arquitetura fica num ADR antes do código (ADR-0001), com o contexto, a teoria que a fundamenta, as
+Cada decisão de arquitetura fica num ADR, no mesmo PR que o código (ADR-0001), com o contexto, a teoria que a fundamenta, as
 alternativas rejeitadas, as consequências e a forma de verificação. Os ADR vivem no \texttt{monitor-platform},
-porque dizem respeito ao sistema inteiro (ADR-0002), e nunca se reescrevem: uma decisão que muda dá um ADR novo, que
-substitui o anterior.
+porque dizem respeito ao sistema inteiro (ADR-0002). A decisão de um ADR aceite não muda: uma decisão que muda dá um
+ADR novo, que substitui o anterior, e as correções ao texto ficam no histórico do próprio ADR.
 
 O processo é iterativo, à medida de duas pessoas (Figura~\ref{fig:processo}). Cada ciclo tem um objetivo, uma ou duas
 decisões e os cenários que as provam; o \emph{backlog} é ordenado pela \emph{utility tree}; e a revisão de cada ciclo
-é uma medição, que decide o que se segue. Uma definição de feito comum vale para todos os itens: ADR antes do código,
+é uma medição, que decide o que se segue. Uma definição de feito comum vale para todos os itens: o ADR no mesmo PR,
 as verificações do CI corridas localmente, cobertura do código novo de pelo menos 80\,\%, prova do cenário em
 \texttt{docs/metrics/}, relatório atualizado e PR com o CI verde. O trabalho organiza-se num quadro do GitHub
 Projects (\url{\Quadro}), com um ramo por item.
@@ -165,14 +169,14 @@ Projects (\url{\Quadro}), com um ramo por item.
     \node[bpmntask] (t3) at (6.7,0) {Abrir o PR (ramo \texttt{feature/})};
     \node[bpmntask] (t7) at (10.3,0) {Medir: \texttt{medir.py}, k6, E2E};
     \node[bpmngw, label={[g, align=center]below:cumpre o\\cenário?}] (g2) at (12.6,0) {$\times$};
-    \node[bpmntask] (t8) at (14.2,0) {Relatório e quadro atualizados};
-    \node[bpmnend] (e) at (15.6,0) {};
+    \node[bpmntask] (t8) at (14.4,0) {Relatório e quadro atualizados};
+    \node[bpmnend] (e) at (15.68,0) {};
     % github
     \node[bpmnstart, double] (sT) at (1.1,-2.4) {};
     \draw[iscte] (sT.center) -- ++(0,0.17) (sT.center) -- ++(0.12,0);
     \node[bpmntask] (n1) at (2.5,-2.4) {E2E e conformidade noturnos};
     \node[bpmnend] (eT) at (3.85,-2.4) {};
-    \node[bpmntask] (t4) at (6.7,-2.4) {CI e \emph{quality gate} do Sonar};
+    \node[bpmntask] (t4) at (6.7,-2.4) {CI; análise do Sonar};
     \node[bpmngw, label={[g]above:CI verde?}] (g1) at (8.4,-2.4) {$\times$};
     \node[bpmntask] (t5) at (10.3,-2.4) {\emph{Merge} no \texttt{main}};
     % fluxos

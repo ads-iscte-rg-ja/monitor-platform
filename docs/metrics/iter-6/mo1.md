@@ -1,11 +1,11 @@
 # MO1: métrica de alerta nova (`buffer_quarantined`)
 
 Cenário: *"pedido para alertar sobre uma métrica nova (ex.: quarentena > 0) → métrica implementada e testada sem
-tocar no avaliador genérico; ≤ 1 pessoa-dia, ≤ 3 ficheiros Go + 1 migração"*. Linha de base (ADR-0008, antes
-do D13): **7 sítios em 5 ficheiros e 3 camadas** por métrica nova.
+tocar no avaliador genérico; ≤ 1 pessoa-dia, ≤ 3 ficheiros Go + 1 migração"*. Na primeira versão dos alertas
+(ADR-0008, `switch` e `CASE`): **7 sítios em 5 ficheiros e 3 camadas** por métrica nova.
 
-Medido a 2026-11-20 sobre `monitor-central` `main` = d8fdaa4 com o D17 já feito (a tabela
-`host_buffer_status`, que dá o dado, é do D17 e não conta para o MO1).
+Medido a 2026-11-20 sobre `monitor-central` `main` = d8fdaa4 com o ADR-0010 já feito (a tabela
+`host_buffer_status`, que dá o dado, é do ADR-0010 e não conta para o MO1).
 
 ## O que mudou
 
@@ -25,7 +25,7 @@ Medido a 2026-11-20 sobre `monitor-central` `main` = d8fdaa4 com o D17 já feito
 
 | Medida | Alvo | Medido | |
 |---|---|---|---|
-| Ficheiros Go de produção | ≤ 3 | 3 (1 novo + 2 com o registo da migração); antes do D13: 5 (3 com código da métrica + os mesmos 2) | cumpre |
+| Ficheiros Go de produção | ≤ 3 | 3 (1 novo + 2 com o registo da migração); com `switch` e `CASE`: 5 (3 com código da métrica + os mesmos 2) | cumpre |
 | Migrações | 1 | 1 | cumpre |
 | Alterações no avaliador genérico | 0 | 0 (antes: 6 sítios fora da métrica e da migração, mais 1 modelo HTML) | cumpre |
 | Camadas tocadas | — | 1 (`alertmetric`) + registo da migração; antes 3 | |

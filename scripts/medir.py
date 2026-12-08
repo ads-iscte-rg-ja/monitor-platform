@@ -3,18 +3,18 @@
 
 Uso (a partir de qualquer pasta, com os repositórios lado a lado como em monitor-ws/):
 
-    scripts/medir.py baseline            # iteração 0
-    scripts/medir.py iter-1              # depois da iteração 1 (compara com a baseline)
-    scripts/medir.py iter-1 --sem-integracao
+    scripts/medir.py iter-8
+    scripts/medir.py iter-8 --sem-integracao
+    scripts/medir.py iter-8 --so-tabelas    # só regenera as tabelas a partir do resumo.csv já medido
 
 Escreve em docs/metrics/<iteração>/:
-    resumo.csv                 uma linha por (repositório, métrica): fonte do "antes/depois"
+    resumo.csv                 uma linha por (repositório, métrica): fonte das tabelas
     ambiente.txt               commits medidos e versões das ferramentas (reprodutibilidade)
     dados/<repo>-*.csv         dados brutos: issues do lint, funções, acoplamento, cobertura
-    <iteração>-*.tex           tabelas LaTeX (report/: make dados ITER=<iteração>)
-    metricas-codigo-antes-depois.tex
+    <iteração>-*.tex           tabelas de detalhe (lint por linter, cobertura por pacote, complexidade, acoplamento)
+    aval-codigo.tex            a tabela de métricas de código do relatório (report/: make dados ITER=<iteração>)
 
-Métricas e porquê: docs/PLANO_MELHORIAS.md §4 (GQM). Ferramentas, com as versões do CI:
+Métricas e porquê: relatório, secção de métricas (GQM). Ferramentas, com as versões do CI:
 golangci-lint (configuração partilhada lint/.golangci.yml), govulncheck, go test -cover,
 tools/codemetrics (acoplamento de Martin e complexidade ciclomática por função).
 
@@ -353,36 +353,32 @@ def gerar_tex(it: str, saida: Path, resumo: dict, acopl: dict) -> None:
     (saida / f"{it}-acoplamento.tex").write_text(texto)
 
 
-def gerar_antes_depois(it: str, metrics_dir: Path, resumo: dict) -> None:
-    base = metrics_dir / "baseline" / "resumo.csv"
-    antes: dict[tuple[str, str], str] = {}
-    if base.exists():
-        antes = {(r["repositorio"], r["metrica"]): r["valor"] for r in csv.DictReader(base.open())}
-    chaves = [("lint_total", "Issues de lint"), ("lint_depguard", "Violações de camadas"),
-              ("ciclomatica_acima_limite", f"Funções ciclomática $>{LIMITE}$"),
-              ("cognitiva_acima_limite", f"Funções cognitiva $>{LIMITE}$"),
-              ("lint_dupl", "Blocos duplicados"), ("cobertura_unit", r"Cobertura unit.\ (\%)"),
-              ("cobertura_total", r"Cobertura + integr.\ (\%)"),
+def gerar_codigo(saida: Path, resumo: dict) -> None:
+    """A tabela de métricas de código do capítulo de avaliação do relatório."""
+    chaves = [("lint_total", r"\emph{Issues} de lint"), ("lint_depguard", "Violações de camadas"),
+              ("ciclomatica_acima_limite", f"Funções com ciclomática $>{LIMITE}$"),
+              ("cognitiva_acima_limite", f"Funções com cognitiva $>{LIMITE}$"),
+              ("lint_dupl", "Blocos duplicados"), ("cobertura_unit", r"Cobertura unitária (\%)"),
+              ("cobertura_total", r"Cobertura com integração (\%)"),
               ("vulnerabilidades", "Vulnerabilidades alcançáveis"),
-              ("distancia_media", "Distância média D")]
+              ("distancia_media", r"Distância média à sequência principal, $D$")]
 
     def pt(v) -> str:
         # Vazio (métrica sem sentido no repositório, p. ex. D com um só pacote) vira "---"; decimal com vírgula.
         v = str(v)
-        return "---" if v in ("", "None") else v.replace(".", "{,}")
+        return "---" if v in ("", "None") else v.replace(".", ",")
 
-    def cel(r: str, k: str) -> str:
-        agora = pt(resumo[r].get(k, "---"))
-        if it == "baseline" or (r, k) not in antes:
-            return agora
-        if agora == "---" and pt(antes[(r, k)]) == "---":
-            return "---"
-        return f"{pt(antes[(r, k)])} $\\to$ {agora}"
+    (saida / "aval-codigo.tex").write_text(tabela(
+        "Métricas de código por repositório", "tab:aval-codigo", "l" + "r" * len(REPOS),
+        ["Métrica", "central", "agente", "SDK", "hello-world"],
+        [[n] + [pt(resumo[r].get(k, "")) for r in REPOS] for k, n in chaves]))
 
-    titulo = "baseline" if it == "baseline" else f"baseline $\\to$ {it}"
-    (metrics_dir / it / "metricas-codigo-antes-depois.tex").write_text(tabela(
-        f"Métricas de código ({titulo})", "tab:metricas-antes-depois", "l" + "r" * len(REPOS),
-        ["Métrica"] + [CURTO[r] for r in REPOS], [[n] + [cel(r, k) for r in REPOS] for k, n in chaves]))
+
+def ler_resumo(saida: Path) -> dict[str, dict]:
+    resumo: dict[str, dict] = {r: {} for r in REPOS}
+    for linha in csv.DictReader((saida / "resumo.csv").open()):
+        resumo[linha["repositorio"]][linha["metrica"]] = linha["valor"]
+    return resumo
 
 
 def ambiente(saida: Path) -> None:
@@ -410,9 +406,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("iteracao", help="baseline | iter-N")
     ap.add_argument("--sem-integracao", action="store_true", help="não arranca o PostgreSQL em Docker")
+    ap.add_argument("--so-tabelas", action="store_true", help="não mede: gera aval-codigo.tex a partir do resumo.csv")
     args = ap.parse_args()
     if not re.fullmatch(r"baseline|iter-\d+", args.iteracao):
         sys.exit("iteração deve ser 'baseline' ou 'iter-N'")
+    if args.so_tabelas:
+        saida = PLATFORM / "docs" / "metrics" / args.iteracao
+        gerar_codigo(saida, ler_resumo(saida))
+        passo(f"aval-codigo.tex escrito em {saida.relative_to(PLATFORM)}")
+        return
     for ferramenta in ["go", "golangci-lint", "govulncheck"] + ([] if args.sem_integracao else ["docker"]):
         if not shutil.which(ferramenta):
             sys.exit(f"falta {ferramenta} no PATH (ver README.md)")
@@ -447,7 +449,7 @@ def main() -> None:
                  [[r, k, v] for r in REPOS for k, v in resumo[r].items()])
     ambiente(saida)
     gerar_tex(args.iteracao, saida, resumo, acopl)
-    gerar_antes_depois(args.iteracao, metrics_dir, resumo)
+    gerar_codigo(saida, resumo)
     passo(f"escrito em {saida.relative_to(PLATFORM)}")
 
 

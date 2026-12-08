@@ -1,4 +1,4 @@
-# Ambiente dos testes de carga (D10). Independente do Compose de desenvolvimento do central:
+# Ambiente dos testes de carga. Independente do Compose de desenvolvimento do central:
 # outro projeto, outras portas, e os limites de recursos da medição escritos aqui, em código.
 #
 # Não usar diretamente: ./correr.sh trata da configuração, do arranque e da recolha dos resultados.
@@ -26,7 +26,7 @@ services:
       POSTGRES_DB: monitor
     volumes:
       - ../../monitor-central/deployments/database/init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
-    # Mesmo limite que o central: a base de dados é parte do sistema medido (plano §4.5). Só a
+    # Mesmo limite que o central: a base de dados é parte do sistema medido (relatório, método de avaliação). Só a
     # geração do histórico de SC4 (historico.py) os levanta, para não demorar horas.
     cpus: ${CARGA_PG_CPUS:-2}
     mem_limit: ${CARGA_PG_MEM:-4g}

@@ -4,7 +4,7 @@
 * **Data:** AAAA-MM-DD
 * **Autores:** <nomes>
 * **QA principal:** <Scalability | Modifiability | Availability | Testability | Security | Performance | Monitorability | Interoperability | Usability>
-* **Cenários relacionados:** <SC1, MO1, …> (docs/PLANO_MELHORIAS.md §3)
+* **Cenários relacionados:** <SC1, MO1, …> (relatório, capítulo 3)
 
 ## Contexto
 O problema, com **evidência** (ficheiro:linha, medição, cálculo). Que forças estão em jogo?

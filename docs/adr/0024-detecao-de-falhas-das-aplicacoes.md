@@ -4,11 +4,10 @@
 * **Data:** 2026-12-02
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Availability (com Monitorability)
-* **Cenários relacionados:** AV5 (novo, ver Verificação); AV1, AV2, AV4
-* **Decisão do plano:** nenhuma (lacuna encontrada depois do plano)
+* **Cenários relacionados:** AV5 (ver Verificação); AV1, AV2, AV4
 
 ## Contexto
-**Hoje, uma aplicação só é vista a falhar se ela própria o disser.** O único caminho de um erro até ao central
+**Sem esta decisão, uma aplicação só é vista a falhar se ela própria o disser.** O único caminho de um erro até ao central
 é a aplicação chamar `LogError` (`monitor-go-sdk/monitor.go:89`), que escreve no *buffer* do remote (ADR-0021).
 Para um *panic*, isso exige que a aplicação o apanhe com `recover()` e o registe, como faz o hello-world
 (`monitor-hello-world/main.go:73`, `capturePanic`). O remote não sabe que aplicações existem nem se estão vivas:
@@ -16,7 +15,7 @@ só lê o que encontra no *buffer*.
 
 Ficam invisíveis as mortes em que a aplicação não chega a chamar o SDK:
 
-| Causa | `recover()` apanha? | Hoje o central sabe? |
+| Causa | `recover()` apanha? | O central sabe, sem esta decisão? |
 |---|---|---|
 | *panic* numa *goroutine* sem `recover` | não | não |
 | `fatal error` do runtime (escrita concorrente num *map*, *stack overflow*, `all goroutines are asleep`) | não, por desenho do Go | não |
@@ -117,7 +116,7 @@ Forças em jogo:
 | Ler os eventos do systemd/journald ou do Docker | Depende da plataforma (há uma integração por gestor de processos) e não funciona com aplicações lançadas à mão. Fica como evolução possível, sem substituir o *lease* |
 | *Heartbeat* direto da aplicação para o central | Com a rede ou o central em baixo, o central marcaria como mortas aplicações vivas: não distingue morte de partição. O SDK passaria a precisar do endereço e da chave do central (rejeitado no ADR-0021) |
 | Só verificar o PID, sem *lease* | Não funciona quando o remote não vê o PID (contentores). O *lease* funciona sempre, e o PID só acelera a deteção quando está visível |
-| RPC nova e estado por aplicação no central (alerta `app_offline`) | Mudaria o contrato e o central antes da entrega. Gatilho: precisarmos de ver no *dashboard* o estado por aplicação (*online*/*stopped*/*lost*), e não só os eventos |
+| RPC nova e estado por aplicação no central (alerta `app_offline`) | Mudaria o contrato de ingestão e o central sem um cenário que o peça: os eventos chegam para os alertas. Gatilho: precisarmos de ver no *dashboard* o estado por aplicação (*online*/*stopped*/*lost*), e não só os eventos |
 
 ## Consequências
 * **Positivas:**
@@ -149,7 +148,7 @@ Forças em jogo:
     (30 s de *lease* + 5 s + 10 s).
 
 ## Verificação
-**Novo cenário AV5 (H,M), a acrescentar à *utility tree* do plano (§3.1):** uma aplicação morre sem reportar
+**Cenário AV5 (H,M) da *utility tree* (relatório, capítulo 3):** uma aplicação morre sem reportar
 (*panic* não recuperado, `fatal error` ou `SIGKILL`). Resultado esperado: chega ao central um evento `app_crash`
 (com *stack trace*, quando houver) ou `app_lost` em **≤ 60 s**. Uma saída com `Close` não gera nenhum evento.
 

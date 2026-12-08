@@ -5,8 +5,8 @@
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Availability, Modifiability
 * **Cenários relacionados:** AV1, AV4, MO2
-* **Decisão do plano:** nenhuma (anterior ao plano). O cap. 3 do relatório identifica-a como a dependência mais
-  importante entre componentes que não aparece em nenhum `go.mod`.
+* **Nota:** decisão fundadora (ADR-0001): era a dependência mais importante entre componentes que não aparece em
+  nenhum `go.mod`.
 
 ## Contexto
 As aplicações registam os seus erros através do SDK (`monitor-go-sdk`, `LogError`). Os erros têm de chegar ao
@@ -38,7 +38,7 @@ Forças em jogo:
 * **Conascência** (slide 08): SDK e remote têm **conascência de nome e de tipo** sobre o esquema (tabelas,
   colunas, tipos) e **de significado** sobre os níveis de log. É estática e, por isso, verificável. A decisão
   aceita-a e torna-a explícita, com o dono do esquema definido (o remote) e testes que falham quando os dois
-  lados divergem, em vez de a deixar implícita como estava na iteração 0.
+  lados divergem, em vez de a deixar implícita.
 * **Performance → *Reduce Overhead*:** registar um erro é uma escrita local, sem rede nem serialização.
 
 ## Alternativas consideradas
@@ -47,7 +47,7 @@ Forças em jogo:
 | O SDK envia ao remote por um *socket* local ou HTTP em `localhost` | Com o remote parado ou a reiniciar, o erro perde-se, ou o SDK precisa do seu próprio *buffer*, que é o que esta decisão evita. Acrescenta latência e um modo de falha ao caminho da aplicação |
 | O SDK envia diretamente ao central | O SDK passaria a precisar do endereço, da chave e de toda a lógica de *retry*, quarentena e *backoff* do remote, repetida em cada linguagem. Com o central em baixo, cada aplicação acumularia o seu *backlog* |
 | A aplicação escreve num ficheiro de log, e o remote lê-o (*tail*) | Desacopla o esquema, mas perde a atomicidade (um registo meio escrito), a validação à entrada e o estado por registo; o formato do ficheiro passa a ser o contrato, com o mesmo acoplamento e menos verificação |
-| Uma API do SDK sobre um esquema versionado (migrações no SQLite) | Correta a prazo, mas o plano adiou as migrações do *buffer* (§9) enquanto não houver *hosts* em produção com dados por entregar. Fica com esse gatilho |
+| Uma API do SDK sobre um esquema versionado (migrações no SQLite) | Correta a prazo, mas as migrações do *buffer* estão adiadas enquanto não houver *hosts* em produção com dados por entregar (ADR-0020). Fica com esse gatilho |
 
 ## Consequências
 * **Positivas:**

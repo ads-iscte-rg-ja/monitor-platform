@@ -1,0 +1,21 @@
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC2}: recuperação depois de 1~h com o central em baixo}
+  \label{tab:aval-sc2}
+  \begin{tabular}{lrr}
+    \toprule
+    Medida & Alvo & Medido \\
+    \midrule
+    \emph{Hosts} que entregaram todo o \emph{backlog} & todos & 1\,000 de 1\,000 \\
+    Registos do \emph{backlog} entregues & todos & 441\,000 de 441\,000 \\
+    \emph{Backlog} absorvido & $\le$ 15~min & 42--44~s \\
+    p95 do \emph{dashboard} durante a recuperação & $<$ 1~s & 44--168~ms \\
+    Recusas por sobrecarga (repetidas pelo agente) & --- & 24,5--25,0\,\% \\
+    \emph{Timeouts} e outros erros & --- & 0,0\,\% \\
+    Esperas por uma ligação à base de dados & --- & 0 \\
+    Confirmados ao agente / gravados & iguais & 441\,000 / 441\,000 \\
+    Duplicados na base de dados & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip\footnotesize Mínimo--máximo de 3 execuções.
+\end{table}

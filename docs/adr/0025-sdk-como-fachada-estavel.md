@@ -5,7 +5,7 @@
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Modifiability (com Availability)
 * **Cenários relacionados:** MO2, AV1, AV5, IO2
-* **Decisão do plano:** nenhuma (revisão do SDK durante o ADR-0024)
+* **Origem:** revisão do SDK durante o ADR-0024
 
 ## Contexto
 O SDK é a única forma suportada de uma aplicação falar com o Monitor. Com aplicações feitas por outras equipas

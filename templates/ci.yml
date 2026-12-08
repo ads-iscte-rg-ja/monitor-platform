@@ -19,6 +19,6 @@ jobs:
     with:
       # Só no monitor-central; nos outros repos apagar esta linha.
       integration-packages: ./internal/integration
-      # false durante a medição de baseline (iteração 0); true depois.
+      # false: o lint e o quality gate do Sonar só reportam; true: bloqueiam o PR (TE1).
       lint-blocking: false
     secrets: inherit

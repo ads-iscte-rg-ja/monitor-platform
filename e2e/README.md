@@ -1,6 +1,6 @@
 # Testes ponta a ponta
 
-Decisão: [ADR-0012](../docs/adr/0012-higiene-e-testes-ponta-a-ponta.md) (plano §7, D15).
+Decisão: [ADR-0012](../docs/adr/0012-higiene-e-testes-ponta-a-ponta.md).
 
 O sistema inteiro num Compose descartável, construído a partir dos repositórios irmãos (a pasta-mãe tem de ter
 `monitor-central`, `monitor-remote` e `monitor-hello-world` ao lado de `monitor-platform`). O SDK entra pela
@@ -19,7 +19,7 @@ Precisa de Docker (com Compose v2), `openssl` e Python 3 (só biblioteca padrão
 
 ```sh
 monitor-platform/e2e/correr.py                 # todos os cenários; AV1 com o central em baixo 60 s
-monitor-platform/e2e/correr.py --paragem 3600  # AV1 com o central em baixo 1 h (o cenário do plano)
+monitor-platform/e2e/correr.py --paragem 3600  # AV1 com o central em baixo 1 h (o cenário completo)
 monitor-platform/e2e/correr.py --manter        # deixa o Compose de pé no fim, para inspecionar
 ```
 

@@ -1,9 +1,9 @@
 # IO1: um agente noutra linguagem implementável só com o contrato publicado
 
-**Cenário (relatório, cap. 4; (L,M)):** um agente noutra linguagem é implementável só com o contrato
+**Cenário (relatório, capítulo 3; (L,M)):** um agente noutra linguagem é implementável só com o contrato
 publicado (`monitor-api`, ADR-0003).
 
-**Evidência (21/11/2026):** o gerador de carga do D10 (`loadtest/k6/ingestao.js`) **é** esse agente. Está
+**Evidência (21/11/2026):** o gerador de carga (`loadtest/k6/ingestao.js`) **é** esse agente. Está
 escrito em **JavaScript**, corre no k6 e fala com o central só através do contrato:
 
 * o único artefacto do sistema que usa é o `.proto`: `client.load(['/proto'], 'monitor/ingest/v1/ingest.proto')`,

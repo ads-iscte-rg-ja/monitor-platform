@@ -4,13 +4,12 @@
 * **Data:** 2026-11-20
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Modifiability
-* **Cenários relacionados:** MO1; lacunas M4, A4
-* **Decisão do plano:** D13 (`../PLANO_MELHORIAS.md` §7.3)
+* **Cenários relacionados:** MO1
 
 ## Contexto
 MO1 pede que uma métrica de alerta nova se implemente e teste sem tocar no avaliador genérico, com ≤ 3
-ficheiros Go + 1 migração e ≤ 1 pessoa-dia. Hoje, o conhecimento sobre cada métrica está espalhado. A linha
-de base, contada no código antes desta decisão, é de **7 sítios em 5 ficheiros e 3 camadas**:
+ficheiros Go + 1 migração e ≤ 1 pessoa-dia. Na primeira versão dos alertas, com o comportamento de cada métrica
+em `switch` e `CASE`, o conhecimento sobre uma métrica estava em **7 sítios, 5 ficheiros e 3 camadas**:
 
 | Camada | Ficheiro | O que muda por métrica |
 |---|---|---|
@@ -19,8 +18,8 @@ de base, contada no código antes desta decisão, é de **7 sítios em 5 ficheir
 | Apresentação | `handlers/alerts.go`, `partials/alert-fields.html` | lista do formulário; texto de ajuda |
 | Base de dados | migração | `CHECK (metric IN (…))` |
 
-Cada métrica nova obriga a mexer no avaliador (o `switch` do serviço e o `CASE` da consulta). É baixa coesão:
-o que pertence a uma métrica está em sete sítios, e cada um tem de ser encontrado.
+Com esse desenho, cada métrica nova obriga a mexer no avaliador (o `switch` do serviço e o `CASE` da consulta).
+É baixa coesão: o que pertence a uma métrica está em sete sítios, e cada um tem de ser encontrado.
 
 ## Decisão
 1. **Interface `alertmetric.Metric`** com o comportamento que varia por métrica: `Name`, `Help`,
@@ -64,13 +63,15 @@ o que pertence a uma métrica está em sete sítios, e cada um tem de ser encont
     irrelevante face à ingestão.
 
 ## Verificação
-* Teste de caracterização (integração) escrito **antes** da refatoração: o valor de cada uma das 6 métricas e
-  as regras avaliadas (estatísticas antigas e regras desativadas ficam de fora). Passa antes e depois.
+* Teste de caracterização (integração), escrito antes de mudar para estratégias: o valor de cada uma das 6
+  métricas e as regras avaliadas (estatísticas antigas e regras desativadas ficam de fora). Passa com os dois
+  desenhos.
 * Testes unitários de cada estratégia; teste de consistência registo ↔ `CHECK`.
-* MO1 medido em D17: implementar a métrica `buffer_quarantined` e registar ficheiros tocados e tempo.
+* MO1 medido ao implementar a métrica `buffer_quarantined` (ADR-0010): 1 ficheiro da métrica, 2 de registo da
+  migração, 1 migração.
 
 ## Histórico
-* 2026-11-21 (alternativa que já estava no plano, §9 e E5, e faltava aqui): **avaliar os alertas à entrada dos
+* 2026-11-21 (alternativa do plano de evolução, E5, que faltava aqui): **avaliar os alertas à entrada dos
   dados** (*streaming*, padrão Observer), em vez de a cada 15 s. Rejeitada nesta decisão: o *polling* cumpre AV2
   (o atraso até ao alerta inclui um ciclo de 15 s e fica em 50,4 s, contra 60 s; ADR-0013) e mantém as
   estratégias sem estado por regra, que é o que torna MO1 barato. **Gatilho (E5):** um ciclo de avaliação acima

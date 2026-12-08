@@ -1,6 +1,6 @@
 # Conformidade dos SDKs
 
-Decisão: [ADR-0026](../docs/adr/0026-grpc-local-entre-sdk-e-remote.md) (cenário IO2 do plano).
+Decisão: [ADR-0026](../docs/adr/0026-grpc-local-entre-sdk-e-remote.md) (cenário IO2).
 
 Um SDK do Monitor, em qualquer linguagem, fala com o `monitor-remote` do seu host pelo contrato
 [`monitor.agent.v1`](https://github.com/ads-iscte-rg-ja/monitor-api/blob/main/proto/monitor/agent/v1/agent.proto)

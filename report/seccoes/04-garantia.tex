@@ -59,7 +59,8 @@ que o agente precisa para marcar os registos como entregues. Os alertas que deix
 mesma forma, num só \texttt{UPDATE} por ciclo.
 
 \paragraph{Controlo de admissão (ADR-0006).}
-A ingestão em curso está limitada a 60\,\% do \emph{pool} de ligações (\texttt{INGEST\_MAX\_INFLIGHT}, 15 de 25),
+A ingestão em curso está limitada a 60\,\% do \emph{pool} de ligações (\texttt{INGEST\_MAX\_INFLIGHT}: 12 de 20 por
+omissão, 15 de 25 nos testes de carga),
 e cada pedido usa uma ligação de cada vez, por isso ficam sempre ligações para o \emph{dashboard} e os
 \emph{jobs}. Acima do limite, o pedido é recusado antes da autenticação com \texttt{RESOURCE\_EXHAUSTED} e um
 atraso aleatório de 1 a 10~s. É o \emph{trade-off} Scalability vs.\ Availability da Tabela~\ref{tab:tradeoffs}:
@@ -132,7 +133,7 @@ Figura~\ref{fig:cc-final}, que falha se espera e como o sistema responde.
     1 & o remote está parado ou a reiniciar & fila limitada em memória no SDK, entregue pela ordem e uma só vez (\emph{Retry}, sequências); cheia, descarta o menos grave & ADR-0026 \\
     1 & a aplicação morre sem o reportar & \emph{crash output} e \emph{lease} vigiados pelo agente (\emph{Exception Detection}, \emph{Heartbeat}, \emph{Monitor}) & ADR-0024 \\
     2 & central ou rede em baixo durante horas & \emph{store-and-forward}, \emph{Retry} com \emph{backoff}; limite do \emph{buffer} com descarte por severidade & ADR-0009, ADR-0020 \\
-    2 & um lote rejeitado como inválido & quarentena (\emph{Ignore Faulty Behavior}), visível no central & ADR-0011, ADR-0010 \\
+    2 & um lote rejeitado como inválido & quarentena (\emph{Ignore Faulty Behavior}), visível no central & ADR-0003, ADR-0010 \\
     3 & uma instância do central cai & o nginx usa outra; a liderança dos \emph{jobs} muda em $\le$ 12~s & ADR-0007 \\
     4 & o central está sobrecarregado & rejeição com o atraso para nova tentativa (\emph{Shed Load}) & ADR-0006 \\
     4 & o mesmo lote chega duas vezes & recibo na mesma transação que o registo (idempotência) & ADR-0020 \\
@@ -276,7 +277,7 @@ junto, e o lint impede o pacote \texttt{alertmetric} de depender do resto. A ava
     \draw[impl] (offline.north) -- (metric.south east);
     \draw[impl] (buffer.north) -- (metric.east);
     \node[cls, left=13mm of metric] (reg) {registry\nodepart{second}Lookup(name) Metric\\All() []Metric\\Names() []string};
-    \draw[usa] (reg) -- node[above, font=\scriptsize\rmfamily] {«create»} (metric);
+    \draw[usa] (reg) -- node[above=2pt, font=\tiny\rmfamily, inner sep=0pt] {«create»} (metric);
     \node[cliente, above=7mm of reg.north west, anchor=south west] (svc) {AlertsService};
     \node[cliente, right=3mm of svc] (repo) {AlertsRepository};
     \node[cliente, right=3mm of repo] (form) {«template» alerts};
@@ -297,7 +298,7 @@ evitaria as cópias, mas criaria uma dependência entre repositórios que mudam 
 
 \paragraph{Acoplamento fraco e verificado.}
 Todas estas decisões trocam uma forma de acoplamento forte e implícita por uma mais fraca, com dono e verificada
-pelo compilador ou por um teste. Na linguagem da conascência, é passar de conascência de significado, de valores ou
+pelo compilador ou por um teste. Na linguagem da conascência~\cite{richards2020}, é passar de conascência de significado, de valores ou
 de algoritmo para conascência de nome e de tipo (Tabela~\ref{tab:conascencia}).
 
 \begin{table}[htbp]

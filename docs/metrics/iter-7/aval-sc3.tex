@@ -1,0 +1,22 @@
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC3}: a mesma carga com 1, 2 e 3 instâncias do central}
+  \label{tab:aval-sc3}
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrr}
+    \toprule
+    Medida & 1 inst. & 2 inst. & 3 inst. \\
+    \midrule
+    Débito face a 1 instância (alvo) & 1× & 1,01× ($\ge$ 1,8×) & 1,03--1,04× ($\ge$ 2,5×) \\
+    Débito no minuto de pico (registos/s) & 22\,073--22\,207 & 22\,489--22\,809 & 23\,015--23\,335 \\
+    p95 da ingestão (servidor) & 99--100~ms & 198--199~ms & 304--312~ms \\
+    Recusas por sobrecarga & 15,6--15,7\,\% & 19,6--19,9\,\% & 21,8--22,0\,\% \\
+    Ligações à base de dados em uso, máx. (soma) & 17 de 25 & 34--35 de 50 & 51 de 75 \\
+    CPU de cada instância, média & 11\,\% & 7\,\% & 5\,\% \\
+    CPU do PostgreSQL, média / máx. & 48--49 / 106--110\,\% & 48--51 / 108--109\,\% & 49--50 / 108--110\,\% \\
+    p95 do \emph{dashboard} & 84--126~ms & 172--188~ms & 174--194~ms \\
+    Cada \emph{job} numa só instância & \Sim & \Sim & \Sim \\
+    Duplicados na base de dados & 0 & 0 & 0 \\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip\footnotesize Carga: 1\,000 \emph{hosts} a enviar lotes de 100 erros sem pausa, através do nginx, durante 5~min. CPU em percentagem do limite de 2 vCPU de cada contentor. Mínimo--máximo de 3 execuções.
+\end{table}

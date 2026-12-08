@@ -1,16 +1,16 @@
 # ADR-0023: Chaves dos *hosts* aleatórias de 256 bits, guardadas como *digest* HMAC-SHA256
 
-* **Estado:** Aceite (retroativo)
+* **Estado:** Aceite
 * **Data:** 2026-11-21
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Security, Performance
 * **Cenários relacionados:** SE1; SC1, SC2 (o custo de autenticar cada pedido)
-* **Decisão do plano:** nenhuma (anterior ao plano; o ADR-0001 cita-a como decisão implícita).
+* **Nota:** decisão fundadora (ADR-0001).
 
 ## Contexto
 Cada remote autentica-se no central com uma chave própria, enviada em cada pedido de ingestão (metadado
-`x-api-key`, ADR-0003). Até à migração 2, o central guardava a chave **em claro** (`hosts.api_key`): quem lesse
-a base de dados, um *backup* ou um *log* com uma consulta podia fazer-se passar por qualquer *host*.
+`x-api-key`, ADR-0003). Se o central guardasse a chave **em claro**, quem lesse a base de dados, um *backup* ou
+um *log* com uma consulta podia fazer-se passar por qualquer *host*.
 
 Forças em jogo:
 * **SE1:** uma chave inválida ou revogada é recusada (401) e nada fica gravado;
@@ -51,7 +51,7 @@ medição nominal, o bcrypt precisaria de ≈ 3,4 CPUs só para autenticar, mais
 ## Alternativas consideradas
 | Alternativa | Porque foi rejeitada |
 |---|---|
-| Chave em claro na base de dados (iteração 0) | Uma fuga da base de dados, de um *backup* ou de um *log* revela todas as chaves |
+| Chave em claro na base de dados | Uma fuga da base de dados, de um *backup* ou de um *log* revela todas as chaves |
 | bcrypt ou Argon2 para as chaves | 50 ms por pedido (medido acima): o CPU da autenticação passaria do que o central tem. Além disso, um *hash* com sal não se pesquisa por índice: o pedido teria de trazer o identificador do *host*, ou o central compararia com todos |
 | SHA-256 simples, sem segredo | Rápido e pesquisável, mas uma fuga da base de dados permitiria verificar chaves candidatas sem mais nada. O HMAC exige também o segredo do servidor |
 | mTLS, um certificado por *host* | Mais forte (a chave privada nunca sai do *host*), mas exige uma CA, emissão, renovação e revogação de certificados em cada *host*. Fica como evolução se o modelo de ameaças o pedir |
@@ -63,7 +63,7 @@ medição nominal, o bcrypt precisaria de ≈ 3,4 CPUs só para autenticar, mais
   * A autenticação custa microssegundos e uma pesquisa por índice, mesmo na recuperação de SC2.
   * A revogação é imediata.
 * **Negativas / *trade-offs*:**
-  * **O segredo do servidor passa a ser crítico:** quem tiver a base de dados **e** o segredo pode verificar
+  * **O segredo do servidor é crítico:** quem tiver a base de dados **e** o segredo pode verificar
     chaves candidatas. Mitigação: o segredo vive no ambiente do central, não na base de dados nem no
     repositório (a validação recusa segredos com menos de 32 bytes).
   * **Mudar o segredo invalida todas as chaves:** cada *host* tem de receber uma chave nova. A verificação da
@@ -71,15 +71,13 @@ medição nominal, o bcrypt precisaria de ≈ 3,4 CPUs só para autenticar, mais
   * A chave viaja em cada pedido: tem de ir sempre por TLS. O E2E usa um nginx com TLS à frente do central
     (ADR-0012); o Compose do central não termina TLS e só publica as portas em *loopback*, por isso um *deploy*
     exposto precisa de um terminador TLS à frente.
-  * A migração 2 converteu as chaves antigas para *digest* e apagou a coluna em claro; as sessões existentes
-    foram invalidadas, porque podiam conter uma chave à espera de ser mostrada.
 
 ## Verificação
-* **SE1** (relatório, cap. 7): chave inválida ou revogada → 401, e nada fica gravado (E2E e testes do *handler*
+* **SE1** (relatório, capítulo 6): chave inválida ou revogada → 401, e nada fica gravado (E2E e testes do *handler*
   gRPC).
-* Testes de integração: a migração das chaves em claro para *digest* preserva a autenticação
-  (`TestLegacyNumericMigration`, `TestVersionOneUpgradePreservesKeysAndReceipts`); a verificação do segredo
-  recusa um segredo diferente (`CheckAPIKeySecret`, no mesmo teste).
+* Testes de integração: as migrações do esquema preservam a autenticação e os recibos
+  (`TestVersionOneUpgradePreservesKeysAndReceipts`); a verificação do segredo recusa um segredo diferente
+  (`CheckAPIKeySecret`, no mesmo teste).
 * *Benchmark* acima, para o custo por pedido.
 
 ## Histórico

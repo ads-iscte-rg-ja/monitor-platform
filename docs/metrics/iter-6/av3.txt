@@ -1,5 +1,5 @@
-# AV3 (D16, ADR-0011): 4xx transitório ou chave corrigida -> entrega retomada em <= 5 min sem reiniciar
-# 2026-11-20T19:28Z; remote main=d796037 + alterações do D17 e D16 (por commitar); go version go1.27.4 linux/amd64
+# AV3 (ADR-0011): 4xx transitório ou chave corrigida -> entrega retomada em <= 5 min sem reiniciar
+# 2026-11-20T19:28Z; remote main=d796037 + alterações dos ADR-0010 e ADR-0011 (ainda por commitar); go version go1.27.4 linux/amd64
 # cd monitor-remote && go test -race -count=1 -run 'Pause|Probe|Reload|RunLoop|OnlyOne|APIKeyCanBeReplaced|ReloadAPIKey|LoadRemembers' -v ./internal/sender/ ./internal/requests/ ./internal/config/
 
 --- PASS: TestPausedDeliveryResumesWithinFiveMinutes (0.17s)

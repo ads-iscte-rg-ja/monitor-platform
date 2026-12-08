@@ -48,7 +48,7 @@ step "Vulnerabilidades"
 govulncheck ./...
 
 if [ "${lint_failed:-0}" = 1 ]; then
-  printf '\nLint com issues (ver acima). Na fase de baseline isto não bloqueia o CI.\n'
+  printf '\nLint com issues (ver acima). Com lint-blocking: false isto não bloqueia o CI.\n'
   exit 1
 fi
 printf '\nTudo verde.\n'

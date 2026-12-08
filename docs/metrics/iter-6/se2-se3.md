@@ -1,6 +1,6 @@
-# SE2 e SE3 (Passo 8: D18, ADR-0016)
+# SE2 e SE3 (ADR-0016)
 
-21/11/2026, central c8e1ed7 + D18 por commitar. Go 1.27.4; Chrome (Claude in Chrome) para a verificação no
+21/11/2026, central c8e1ed7 + alterações do ADR-0016, ainda por commitar. Go 1.27.4; Chrome (Claude in Chrome) para a verificação no
 navegador.
 
 ## SE2: XSS e *clickjacking* bloqueados
@@ -23,7 +23,7 @@ navegador.
 
 Total no log do servidor: 2 relatórios de violação, os dois das injeções de propósito.
 
-**Defeito encontrado na verificação (anterior ao D18):** no *dashboard*, a opção provisória do seletor de hosts
+**Defeito encontrado na verificação (anterior ao ADR-0016):** no *dashboard*, a opção provisória do seletor de hosts
 ("Loading hosts…") não tinha `value`; o `dashboard.js` enviava esse texto como `host_id`, o primeiro pedido de
 métricas recebia 400 e a lista de hosts nunca era preenchida (`frontend/templates/dashboard.html`, desde o
 primeiro commit). Os testes de carga (k6) chamam a API diretamente e não o viam. Corrigido (`value=""`), com

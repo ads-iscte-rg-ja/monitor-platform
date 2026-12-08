@@ -1,5 +1,5 @@
-# MN1 e MN2 (D17, ADR-0010)
-# 2026-11-20T19:09Z; central main=d8fdaa4, remote main=d796037, + alterações do D17 (por commitar); monitor-api local (v1.1.0 por publicar); go version go1.27.4 linux/amd64; PostgreSQL 16
+# MN1 e MN2 (ADR-0010)
+# 2026-11-20T19:09Z; central main=d8fdaa4, remote main=d796037, + alterações do ADR-0010 (ainda por commitar); monitor-api local (v1.1.0 por publicar); go version go1.27.4 linux/amd64; PostgreSQL 16
 
 ## MN1, remote: a fotografia do buffer (com a quarentena) segue em todos os lotes do ciclo
 # cd monitor-remote && go test -race -count=1 -run 'TestStatisticsCarryTheBufferSnapshot|TestStatisticsAreSentWithoutSnapshotWhenItFails|TestBufferStatusSnapshot' -v ./internal/sender/ ./internal/repository/ ./internal/requests/

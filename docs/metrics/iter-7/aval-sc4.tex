@@ -1,0 +1,24 @@
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC4}: \emph{dashboard}, ingestão e retenção com 30 dias de dados}
+  \label{tab:aval-sc4}
+  \begin{tabular}{lrr}
+    \toprule
+    Medida & Alvo & Medido \\
+    \midrule
+    p95: resumo (\texttt{/summary}) & $<$ 1~s & 30--33~ms \\
+    p95: página do \emph{dashboard} & $<$ 1~s & 28--32~ms \\
+    p95: métricas de 24~h & $<$ 1~s & 15--166~ms \\
+    p95: métricas de 1 mês & $<$ 1~s & 188--652~ms \\
+    p95: erros (\texttt{/errors}) & $<$ 1~s & 14--17~ms \\
+    p95: erros de um \emph{host} & $<$ 1~s & 24--29~ms \\
+    p95: \emph{hosts} (\texttt{/hosts}) & $<$ 1~s & 59--65~ms \\
+    p95 da ingestão (agente) & $<$ 300~ms & 5--7~ms \\
+    Recusas por sobrecarga & --- & 0\,\% \\
+    Retenção: duração média / p95 & --- & 0,2--0,3~s / 0,5--0,8~s \\
+    Expirados: variação por hora & $\le$ 0 & $-$726\,790 a $-$734\,166 \\
+    Lotes perdidos / duplicados & 0 / 0 & 0 / 0 \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip\footnotesize Duas fases de 10~min com a retenção ativa; mínimo--máximo de 3 execuções.
+\end{table}

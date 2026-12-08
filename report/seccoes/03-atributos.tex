@@ -7,8 +7,9 @@ numa \emph{utility tree}.
 
 \subsection{Prioridades}
 
-A ordem da Tabela~\ref{tab:ranking} decide onde se investe e que lado ganha quando dois atributos entram em
-conflito.
+Os atributos seguem o modelo de qualidade da ISO/IEC~25010~\cite{iso25010} e o vocabulário de~\cite{bass2012}, com
+os nomes em inglês. A ordem da Tabela~\ref{tab:ranking} decide onde se investe e que lado ganha quando dois
+atributos entram em conflito.
 
 \begin{table}[htbp]
   \centering\small
@@ -55,7 +56,7 @@ que limita o custo dessa escolha (Tabela~\ref{tab:tradeoffs}).
   \end{tabularx}
 \end{table}
 
-\subsection{Estimativas para 1\,000 \emph{hosts}}
+\subsection{Estimativas para \texorpdfstring{1\,000}{1000} \emph{hosts}}
 \label{sec:estimativas}
 
 Os números dos cenários vêm de estimativas \emph{back-of-the-envelope} (Tabela~\ref{tab:estimativas}). Os
@@ -72,11 +73,11 @@ intervalos, o \emph{timeout}, a concorrência e as ligações são os do código
     \midrule
     Pedidos de estatísticas & 1\,000 / 30~s & 33~pedidos/s \\
     Linhas de estatísticas & 33/s × 86\,400~s & 2,9~M/dia ($\approx$0,6~GB/dia; 17~GB em 30 dias) \\
-    Linhas de logs & perfil da Tabela~\ref{tab:perfil-logs}, sem rajadas & $\approx$90/s: 7,6~M/dia ($\approx$7,6~GB/dia, $\approx$1~KB/linha) \\
-    \emph{Backlog} após 1~h em baixo & 120\,000 estatísticas + 90/s × 3\,600~s de logs & $\approx$435\,000 linhas \\
+    Linhas de logs & perfil da Tabela~\ref{tab:perfil-logs}, sem rajadas & $\approx$87/s: 7,6~M/dia ($\approx$7,6~GB/dia, $\approx$1~KB/linha) \\
+    \emph{Backlog} após 1~h em baixo & 120\,000 estatísticas + 87/s × 3\,600~s de logs & $\approx$435\,000 linhas \\
     \emph{Probes} com metade dos \emph{hosts} sem resposta & 500 × 5~s de \emph{timeout} a cada 30~s & $\approx$83 \emph{probes} em curso em média \\
     Alertas resolvidos regra a regra & 1\,000 \emph{hosts} × $\sim$6 regras, a cada 15~s & até 400 UPDATE/s só para resolver alertas \\
-    Ligações à base de dados com 3 instâncias & 3 × 25 & 75 das 100 permitidas por omissão \\
+    Ligações à base de dados com 3 instâncias & 3 × 20 (\emph{pool} por omissão) & 60 das 100 permitidas por omissão \\
     \bottomrule
   \end{tabularx}
 \end{table}

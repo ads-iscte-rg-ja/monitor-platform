@@ -32,7 +32,6 @@ conformance/         bateria de conformidade dos SDKs contra um remote real (ADR
 loadtest/            testes de carga k6 e geração das tabelas do relatório
 tools/codemetrics/   acoplamento entre pacotes (Martin) e complexidade por função
 docs/
-  PLANO_MELHORIAS.md plano de melhoria arquitetural (requisitos, métricas, decisões, roadmap)
   adr/               registo de decisões arquiteturais
   metrics/           resultados das medições por iteração
 report/              relatório de ADS em LaTeX
@@ -70,12 +69,13 @@ go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
 ## Medir
 
 ```sh
-scripts/medir.py baseline     # ou iter-N; detalhes em docs/metrics/README.md
+scripts/medir.py iter-N       # detalhes em docs/metrics/README.md
 ```
 
 ## Relatório
 
 ```sh
 cd report && make            # main.pdf
-make dados ITER=baseline     # copia as tabelas geradas pelas medições
+make dados ITER=iter-7       # copia as tabelas de carga geradas (aval-sc*.tex)
+make dados ITER=iter-8       # e a de métricas de código (aval-codigo.tex)
 ```

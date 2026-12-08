@@ -4,16 +4,15 @@
 * **Data:** 2026-11-20
 * **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Availability (do host monitorizado), com Performance
-* **Cenários relacionados:** AV4; AV1 (compatibilidade); lacuna S9
-* **Decisão do plano:** D19 (`../PLANO_MELHORIAS.md` §7.2)
+* **Cenários relacionados:** AV4; AV1 (compatibilidade)
 
 ## Contexto
-O remote guarda tudo num SQLite local (*store-and-forward*) até o central confirmar. A limpeza só apaga
-registos **já entregues** (`internal/repository/cleanup.go`); pendentes e quarentena nunca saem. Não há
-limite: com o central em baixo e uma aplicação em ciclo de erro, o *buffer* cresce até encher o disco, e o
-monitor deita abaixo o host que devia proteger (S9).
+O remote guarda tudo num SQLite local (*store-and-forward*, ADR-0020) até o central confirmar. A limpeza horária
+só apaga registos **já entregues** (`internal/repository/cleanup.go`); pendentes e quarentena nunca saem. Sem um
+limite, com o central em baixo e uma aplicação em ciclo de erro, o *buffer* cresce até encher o disco, e o
+monitor deita abaixo o host que devia proteger.
 
-Medido no esquema atual, com o *driver* do remote (`mattn/go-sqlite3`, páginas de 4 KiB):
+Medido no esquema do *buffer*, com o *driver* do remote (`mattn/go-sqlite3`, páginas de 4 KiB):
 
 | Medição | Valor |
 |---|---|
@@ -21,8 +20,8 @@ Medido no esquema atual, com o *driver* do remote (`mattn/go-sqlite3`, páginas 
 | `auto_vacuum` no ficheiro criado pelo remote | `NONE` (0): o ficheiro nunca encolhe; as páginas libertadas vão para a *freelist* e são reutilizadas |
 | Apagar 59 mil de 100 mil logs **intercalados** com ERROR | 5.085 de 8.739 páginas libertadas (58 %) |
 
-Com 358 B/log, 512 MiB guardam ~1,5 milhões de logs. A rajada do modelo de carga (§4.4: 200 logs/s durante
-2 min) ocupa 8,6 MB; a mesma rajada durante 1 h de central em baixo, 258 MB. Um ciclo de erro sem fim, ou
+Com 358 B/log, 512 MiB guardam ~1,5 milhões de logs. A rajada do perfil de logs (relatório, capítulo 3: 200 logs/s
+durante 2 min) ocupa 8,6 MB; a mesma rajada durante 1 h de central em baixo, 258 MB. Um ciclo de erro sem fim, ou
 um central em baixo durante um fim de semana, passa qualquer valor fixo. A última linha mostra que se pode
 medir o *buffer* pelas páginas em uso e que apagar só os INFO devolve espaço, mesmo com os ERROR misturados.
 
@@ -38,7 +37,7 @@ Forças: o host está primeiro (o monitor não o pode prejudicar); os ERROR são
 3. **Um *worker* próprio** (`BUFFER_CHECK_INTERVAL`, por omissão 10 s, entre 1 s e 5 min), separado da
    limpeza horária: a limpeza é retenção, o limite é proteção, e precisa de reagir em segundos.
 4. **Política de descarte**, sempre dos mais antigos para os mais recentes, em lotes de 500 registos por
-   transação (as escritas do SDK esperam no máximo uma transação curta):
+   transação (as escritas que chegam das aplicações esperam no máximo uma transação curta):
    * acima do limite suave, até 90 % dele: (a) registos já **entregues** (não é perda, o central tem-nos);
      (b) logs pendentes **INFO**; (c) **WARN**; (d) **estatísticas** pendentes da máquina;
    * só se, depois disso, ainda estiver acima do limite **rígido**, até 90 % dele: (e) registos em
@@ -50,20 +49,20 @@ Forças: o host está primeiro (o monitor não o pode prejudicar); os ERROR são
    ERROR é um evento único. A margem de 10 % (histerese) evita aparar o *buffer* em todos os ciclos.
 5. **Descartes contados e persistidos:** tabela `buffer_drops(kind, dropped, last_dropped_at)`, atualizada
    **na mesma transação** que apaga (um descarte nunca fica por contar, nem é contado sem acontecer).
-   `kind` é o nível do log ou `machine_stat`; os contadores só sobem. São o `dropped_by_level` que o D17 vai
-   reportar ao central. Cada ciclo com descartes escreve uma linha no log do agente.
+   `kind` é o nível do log ou `machine_stat`; os contadores só sobem. São o `dropped_by_kind` que o remote
+   reporta ao central (ADR-0010). Cada ciclo com descartes escreve uma linha no log do agente.
 6. **Índice `error_logs(level, id)`**, para escolher os mais antigos de um nível sem percorrer a tabela.
 7. **Sem migração:** a tabela e o índice são `CREATE … IF NOT EXISTS`, criados na abertura do *buffer*, como o
-   resto do esquema; *buffers* existentes ganham-nos sem perder dados.
+   resto do esquema.
 
 ## Fundamentação teórica
-* **Performance → *Bound Queue Sizes*** (gerir recursos): o *buffer* é uma fila e passa a ter um tamanho
+* **Performance → *Bound Queue Sizes*** (gerir recursos): o *buffer* é uma fila e tem um tamanho
   máximo; e **→ *Prioritize Events***: quando é preciso descartar, a severidade decide a ordem.
 * **Availability → *Degradation***: perde-se o menos importante (INFO, WARN, amostras) para manter o
   essencial (ERROR+) e, acima de tudo, o host.
 * **Monitorability / Availability → *Inform Actors***: cada perda é contada e persistida; a perda de ERROR+
-  gera um evento CRITICAL que o operador recebe como alerta. A perda deixa de ser silenciosa.
-* **Separação de responsabilidades**: a política vive no remote, dono do *buffer*; o SDK e as aplicações não mudam.
+  gera um evento CRITICAL que o operador recebe como alerta. Nenhuma perda é silenciosa.
+* **Separação de responsabilidades**: a política vive no remote, dono do *buffer*; o SDK e as aplicações não a conhecem.
 
 ## Alternativas consideradas
 | Alternativa | Porque foi rejeitada |
@@ -77,8 +76,8 @@ Forças: o host está primeiro (o monitor não o pode prejudicar); os ERROR são
 
 ## Consequências
 * **Positivas:** o disco do host fica limitado por um valor configurado; em rajadas, os ERROR+ sobrevivem; as
-  perdas ficam contadas e prontas para o D17. AV1 mantém-se: o limite suave só atua acima de ~1,5 milhões de
-  logs, e 1 h de central em baixo com a carga do §4.4 fica muito abaixo disso.
+  perdas ficam contadas e chegam ao central (ADR-0010). AV1 mantém-se: o limite suave só atua acima de ~1,5
+  milhões de logs, e 1 h de central em baixo com o perfil de logs fica muito abaixo disso.
 * **Negativas / *trade-offs*:**
   * Em situações extremas perdem-se INFO, WARN e amostras. É aceite, documentado e contado.
   * **O limite é aplicado periodicamente:** entre dois ciclos, o *buffer* pode passar o limite em, no
@@ -87,7 +86,7 @@ Forças: o host está primeiro (o monitor não o pode prejudicar); os ERROR são
     configurável.
   * O ficheiro WAL não conta no tamanho em uso; em operação normal fica no *checkpoint* automático do SQLite
     (1.000 páginas, ~4 MiB).
-  * Um *buffer* que já cresceu antes desta versão não encolhe (não se faz `VACUUM`); deixa de crescer.
+  * O ficheiro não encolhe (não se faz `VACUUM`): fica no máximo que o tamanho em uso atingiu.
   * Um registo apagado enquanto está a ser enviado faz falhar a confirmação desse lote; o lote é reenviado
     no ciclo seguinte e o central deduplica pelo ID de origem, como em qualquer reenvio. Só acontece com o *buffer* acima do limite.
 

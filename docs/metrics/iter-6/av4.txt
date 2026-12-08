@@ -1,5 +1,5 @@
-# AV4 (D19, ADR-0009): rajada com o central em baixo, buffer de 1 MiB (limite rígido 4 MiB)
-# 2026-11-20T18:45Z; monitor-remote main=3b8bc01 + alterações do D19 (por commitar); go version go1.27.4 linux/amd64; AMD Ryzen 7 3700X 8-Core Processor
+# AV4 (ADR-0009): rajada com o central em baixo, buffer de 1 MiB (limite rígido 4 MiB)
+# 2026-11-20T18:45Z; monitor-remote main=3b8bc01 + alterações do ADR-0009 (ainda por commitar); go version go1.27.4 linux/amd64; AMD Ryzen 7 3700X 8-Core Processor
 # cd monitor-remote && go test -race -count=1 -run 'TestBufferLimit' -v ./internal/repository/
 
     buffer_limit_test.go:122: cycle  1: before= 552960 after= 552960 limit=1048576 dropped=

@@ -5,7 +5,7 @@ Escreve o SQL no stdout (para o psql do contentor) e as chaves em dados/hosts.js
 guardam-se só aqui, em claro, porque são de teste; o central guarda apenas o digest, calculado
 como em monitor-central/internal/utils/apikey (HMAC-SHA256 com o prefixo de versão).
 
-O perfil de logs de cada host (plano §4.4, relatório Tabela "Perfil de logs") é atribuído pelo
+O perfil de logs de cada host (relatório, tabela "Perfil de logs por host") é atribuído pelo
 índice, de forma determinística: em cada 100 hosts, 1 em rajada, 4 ruidosos, 25 normais e 70
 silenciosos.
 """

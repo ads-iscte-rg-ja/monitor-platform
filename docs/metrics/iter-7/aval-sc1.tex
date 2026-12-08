@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC1}: 1\,000 \emph{hosts} em regime normal, e com 2 e 5 vezes mais logs}
+  \label{tab:aval-sc1}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Medida & Alvo & Normal & ×2 & ×5 \\
+    \midrule
+    p95 da ingestão (agente) & $<$ 300~ms & 4--5~ms & 4--5~ms & 5~ms \\
+    CPU do central, média & $<$ 70\,\% & 3\,\% & 3--4\,\% & 4\,\% \\
+    Atraso p95 (exceto rajada) & $<$ 5~s & 5~ms & 5~ms & 6~ms \\
+    Pedidos não OK & 0\,\% & 0,00\,\% & 0,00\,\% & 0,00\,\% \\
+    Registos confirmados por segundo & --- & 122 & --- & --- \\
+    Duplicados na base de dados & 0 & 0 & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip\footnotesize Mínimo--máximo de 3 execuções. Atraso: do primeiro envio de um lote à confirmação, com as novas tentativas.
+\end{table}
