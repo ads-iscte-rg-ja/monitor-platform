@@ -1,7 +1,7 @@
-# TE2, TE3 e MO2 (Passo 7: D14, ADR-0014; D12, ADR-0015)
+# TE2, TE3 e MO2 (ADR-0014, ADR-0015)
 
 Medido a 21/11/2026, antes (`main`: central d21e9c6, remote 12f5767, SDK 69278c7, hello-world 17b42dc) e depois
-(alterações do Passo 7, por commitar). Go 1.27.4.
+(alterações dos ADR-0014 e ADR-0015, ainda por commitar). Go 1.27.4.
 
 ## TE2: *handlers* testáveis em isolamento
 

@@ -1,23 +1,23 @@
 # OWASP ASVS 5.0.0, nível 1: avaliação do Monitor
 
-Método do D18 ([ADR-0016](../adr/0016-endurecimento-por-checklist-asvs.md)): os 70 requisitos de nível 1 do
+Método do [ADR-0016](../adr/0016-endurecimento-por-checklist-asvs.md): os 70 requisitos de nível 1 do
 **OWASP ASVS 5.0.0** (lista oficial: `OWASP_Application_Security_Verification_Standard_5.0.0_en.csv` da
 *release* `v5.0.0_release` de `github.com/OWASP/ASVS`, coluna `L` = 1), avaliados contra o central (interface web,
-API do *dashboard*, ingestão gRPC) e o remote. Avaliação de 21/11/2026, sobre o `main` (central c8e1ed7, remote
-4197277), e de novo com as alterações do D18.
+API do *dashboard*, ingestão gRPC) e o remote. Duas avaliações a 21/11/2026: a primeira sobre o `main` (central c8e1ed7, remote
+4197277), que orientou o ADR-0016, e a final, com o ADR-0016 implementado.
 
 **Resultado:** C = cumpre, N/A = não se aplica (a funcionalidade não existe), F = falha.
-A coluna "Antes" é o `main`; "Depois" inclui o D18. Requisitos em falha depois do D18 ficam com o risco aceite e
-um gatilho no ADR.
+A coluna "1.ª" é a primeira avaliação; "Final" inclui o ADR-0016. Os requisitos que falham na avaliação final ficam
+com o risco aceite e um gatilho no ADR.
 
 | Resumo | C | N/A | F |
 |---|---|---|---|
-| Antes do D18 | 36 | 25 | **9** |
-| Depois do D18 | 42 | 25 | **3** |
+| Primeira avaliação | 36 | 25 | **9** |
+| Avaliação final | 42 | 25 | **3** |
 
 ## V1 Codificação e sanitização
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V1.2.1 | Codificação de saída adequada ao contexto | C | C | `html/template` (escape por contexto) em todas as páginas (`templating/pages`); erros em `text/plain` |
 | V1.2.2 | URLs construídos com dados não confiáveis codificados; só protocolos seguros | C | C | `url.Values` (`handlers/error_logs.go`); *endpoints* de saúde só `http`/`https` (`validateHostHealth`) |
@@ -30,7 +30,7 @@ um gatilho no ADR.
 
 ## V2 Validação e lógica de negócio
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V2.1.1 | Regras de validação documentadas | C | C | Contrato com limites (`monitor-api`, ADR-0003); campos dos *hosts* e alertas no README e nos erros `models.Err*` |
 | V2.2.1 | Validação positiva (listas, padrões, limites) | C | C | `validateHostHealth`, `validateAlert`, ingestão (`services/ingestion.go`), níveis por lista (ADR-0015) |
@@ -39,12 +39,12 @@ um gatilho no ADR.
 
 ## V3 Segurança do *frontend* web
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
-| V3.2.1 | O navegador não interpreta respostas no contexto errado | **F** | C | Antes: sem `nosniff` nem CSP. Depois: `X-Content-Type-Options: nosniff` e CSP em todas as respostas (`middleware.SecurityHeaders`) |
+| V3.2.1 | O navegador não interpreta respostas no contexto errado | **F** | C | Na 1.ª: sem `nosniff` nem CSP. Agora: `X-Content-Type-Options: nosniff` e CSP em todas as respostas (`middleware.SecurityHeaders`) |
 | V3.2.2 | Texto mostrado com funções seguras (`textContent`) | C | C | `frontend/js` sem `innerHTML`; o *dashboard* usa `textContent` e nós SVG |
-| V3.3.1 | *Cookies* com `Secure` e prefixo `__Host-`/`__Secure-` | **F** | C | Antes: *cookie* `session`. Depois: `__Host-session` com `COOKIE_SECURE=true` (`Secure`, `Path=/`, sem `Domain`) |
-| V3.4.1 | HSTS em todas as respostas, ≥ 1 ano | **F** | C | Depois: `Strict-Transport-Security: max-age=31536000` com `COOKIE_SECURE=true` (sem TLS não faz sentido) |
+| V3.3.1 | *Cookies* com `Secure` e prefixo `__Host-`/`__Secure-` | **F** | C | Na 1.ª: *cookie* `session`. Agora: `__Host-session` com `COOKIE_SECURE=true` (`Secure`, `Path=/`, sem `Domain`) |
+| V3.4.1 | HSTS em todas as respostas, ≥ 1 ano | **F** | C | `Strict-Transport-Security: max-age=31536000` com `COOKIE_SECURE=true` (sem TLS não faz sentido) |
 | V3.4.2 | CORS com origem fixa ou validada | N/A | N/A | Nenhuma resposta envia `Access-Control-Allow-Origin` (só a mesma origem) |
 | V3.5.1 | Proteção contra CSRF | C | C | `middleware.CSRF` (Fetch Metadata, com `Origin` como alternativa) e `SameSite=Strict` |
 | V3.5.2 | Se depende do *preflight* CORS, não pode ser contornado | N/A | N/A | Não depende do *preflight* (V3.5.1) |
@@ -52,14 +52,14 @@ um gatilho no ADR.
 
 ## V4 Serviços web e API
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V4.1.1 | `Content-Type` certo, com `charset` nos tipos de texto | C | C | Páginas `text/html; charset=utf-8`; erros `text/plain; charset=utf-8`; JSON `application/json`; estáticos pelo tipo da extensão |
 | V4.4.1 | WebSockets por TLS | N/A | N/A | Não há WebSockets |
 
 ## V5 Ficheiros
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V5.2.1 | Tamanho dos ficheiros aceites | N/A | N/A | Não há *upload* (corpos limitados a `MaxRequestBodySize`) |
 | V5.2.2 | Extensão e conteúdo dos ficheiros aceites | N/A | N/A | Não há *upload* |
@@ -68,7 +68,7 @@ um gatilho no ADR.
 
 ## V6 Autenticação
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V6.1.1 | Documentação dos limites contra *credential stuffing*, sem bloqueio malicioso de contas | **F** | **F** | Limites documentados (README, ADR-0007), mas o limite por conta (5 por minuto) deixa um atacante bloquear a conta enquanto insistir. Risco aceite no ADR-0016 |
 | V6.2.1 | Palavras-passe com ≥ 8 caracteres | C | C | `ADMIN_PASSWORD` com 12 a 72 bytes (`config/admin.go`) |
@@ -86,7 +86,7 @@ um gatilho no ADR.
 
 ## V7 Sessões
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V7.2.1 | Sessões verificadas no servidor | C | C | `scs` com armazenamento no PostgreSQL |
 | V7.2.2 | *Tokens* gerados dinamicamente | C | C | *Tokens* de referência por sessão |
@@ -97,16 +97,16 @@ um gatilho no ADR.
 
 ## V8 Autorização
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
-| V8.1.1 | Regras de autorização documentadas | **F** | C | Depois: ADR-0016 (um papel, o operador; tudo o resto é público ou do agente por chave de host) |
+| V8.1.1 | Regras de autorização documentadas | **F** | C | ADR-0016 (um papel, o operador; tudo o resto é público ou do agente por chave de host) |
 | V8.2.1 | Acesso a funções só com permissão explícita | C | C | `mdw.Auth` em todas as `protectedRoutes`, com teste (ADR-0012); a ingestão exige chave de host |
 | V8.2.2 | Acesso a dados por item (IDOR/BOLA) | N/A | N/A | Um só papel e um só inquilino: o operador vê todos os *hosts* por definição. Na ingestão, cada lote é do host da chave (`hostID` do contexto, nunca do pedido) |
 | V8.3.1 | Autorização numa camada confiável | C | C | *Middleware* e interceptor gRPC no servidor |
 
 ## V9 *Tokens* autocontidos e V10 OAuth
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V9.1.1–V9.1.3, V9.2.1 | Assinatura, algoritmos, chaves e validade de *tokens* autocontidos | N/A | N/A | Não há *tokens* autocontidos: sessões e chaves de host são de referência (digest HMAC) |
 | V10.4.1–V10.4.5 | Servidor de autorização OAuth | N/A | N/A | Não há OAuth |
@@ -115,7 +115,7 @@ um gatilho no ADR.
 
 ## V11 Criptografia
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V11.3.1 | Sem modos de bloco inseguros nem *padding* fraco | N/A | N/A | A aplicação não cifra dados; o TLS é da biblioteca padrão |
 | V11.3.2 | Só cifras e modos aprovados | N/A | N/A | Idem |
@@ -123,20 +123,20 @@ um gatilho no ADR.
 
 ## V12 Comunicações seguras
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V12.1.1 | Só TLS 1.2 e 1.3 | C | C | Remote: `MinVersion: TLS12` (`requests/client.go`). O central termina TLS no balanceador da implantação |
-| V12.2.1 | TLS em todos os serviços externos, sem descer para texto | C | C | Remote recusa `http://` fora de *loopback* (ADR-0015); web com `COOKIE_SECURE` e HSTS (D18) |
+| V12.2.1 | TLS em todos os serviços externos, sem descer para texto | C | C | Remote recusa `http://` fora de *loopback* (ADR-0015); web com `COOKIE_SECURE` e HSTS (ADR-0016) |
 | V12.2.2 | Certificados publicamente confiáveis | N/A | N/A | Da implantação (o código usa o repositório de raízes do sistema) |
 
 ## V13 Configuração, V14 Proteção de dados e V15 Arquitetura segura
 
-| Req. | Em resumo | Antes | Depois | Evidência |
+| Req. | Em resumo | 1.ª | Final | Evidência |
 |---|---|---|---|---|
 | V13.4.1 | Sem metadados de controlo de versões na implantação | C | C | `.dockerignore` exclui `.git`; a imagem final só tem binários e `frontend/` |
 | V14.2.1 | Dados sensíveis só no corpo ou cabeçalhos, nunca no URL | C | C | Chave de host em metadados gRPC; sessão em *cookie*; formulários por POST |
-| V14.3.1 | Dados autenticados apagados do cliente no fim da sessão | **F** | C | Depois: `Clear-Site-Data: "cache", "storage"` no *logout*; o *frontend* não guarda nada em `localStorage` |
-| V15.1.1 | Prazos documentados para corrigir dependências vulneráveis | **F** | C | Depois: prazos no ADR-0016 (CI bloqueia vulnerabilidades alcançáveis; Dependabot semanal) |
+| V14.3.1 | Dados autenticados apagados do cliente no fim da sessão | **F** | C | `Clear-Site-Data: "cache", "storage"` no *logout*; o *frontend* não guarda nada em `localStorage` |
+| V15.1.1 | Prazos documentados para corrigir dependências vulneráveis | **F** | C | prazos no ADR-0016 (CI bloqueia vulnerabilidades alcançáveis; Dependabot semanal) |
 | V15.2.1 | Componentes dentro desses prazos | C | C | `govulncheck` verde no CI dos seis repositórios |
 | V15.3.1 | Só os campos necessários são devolvidos | C | C | API do *dashboard* com DTOs; a chave de host nunca é serializada (`json:"-"`) |
 

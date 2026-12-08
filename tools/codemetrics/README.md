@@ -1,6 +1,6 @@
 # codemetrics
 
-Mede um módulo Go para o relatório (plano §4.1). Só código de produção: os testes ficam de fora.
+Mede um módulo Go para o relatório (secção de métricas, GQM). Só código de produção: os testes ficam de fora.
 
 | Modo | Saída (CSV) | Métricas |
 |---|---|---|

@@ -34,7 +34,7 @@ unitários da Tabela~\ref{tab:niveis-teste}, e os de manutenção com alteraçõ
 
 A Tabela~\ref{tab:resumo-cenarios} junta os 23 cenários, com a medida-alvo, o valor medido e o veredicto.
 Cumprem-se 20, e três em parte. \cen{SC3} cumpre a coordenação mas não o débito, pelo limite da base de dados
-(secção~\ref{sec:aval-sc3}). \cen{TE1} cumpre o tempo, mas o lint ainda não bloqueia o \emph{merge}. \cen{IO2} tem
+(secção~\ref{sec:aval-sc3}). \cen{TE1} cumpre o tempo, mas o lint e o \emph{quality gate} do Sonar ainda não bloqueiam o \emph{merge}. \cen{IO2} tem
 o contrato e a bateria de conformidade, mas só o SDK de referência em Go passou por ela.
 
 \begin{table}[htbp]
@@ -61,7 +61,7 @@ o contrato e a bateria de conformidade, mas só o SDK de referência em Go passo
     \cen{MO2} & 1 sítio por repositório; divergência apanhada por teste & 1 por repositório; 2 divergências, 2 apanhadas & \Sim \\
     \cen{MO3} & 0 alterações em \texttt{services} e \texttt{repositories} & 0 (4 ficheiros, todos em \texttt{frontend/}) & \Sim \\
     \addlinespace
-    \cen{TE1} & CI em $\le$ 10~min; uma falha bloqueia o \emph{merge} & mediana 89 a 141~s, máximo 401~s; testes e vulnerabilidades bloqueiam, o lint só reporta & \Parc \\
+    \cen{TE1} & CI em $\le$ 10~min; uma falha bloqueia o \emph{merge} & mediana 89 a 141~s, máximo 401~s; testes e vulnerabilidades bloqueiam, o lint e o Sonar só reportam & \Parc \\
     \cen{TE2} & cobertura dos \emph{handlers} $\ge$ 60\,\% & 95,6\,\% & \Sim \\
     \cen{TE3} & lógica temporal sem esperas & 0 \texttt{time.Sleep} nos testes; relógio injetado no central, no remote e no SDK & \Sim \\
     \addlinespace
@@ -84,7 +84,7 @@ o contrato e a bateria de conformidade, mas só o SDK de referência em Go passo
 
 \paragraph{Regime normal (\cen{SC1}) e sensibilidade ao perfil.}
 Com 1\,000 \emph{hosts}, a ingestão tem um p95 de 4 a 5~ms, para um limite de 300~ms, com 3\,\% do CPU do central
-(Tabela~\ref{tab:aval-sc1}). Os 122 registos/s medidos coincidem com a estimativa (cerca de 90 logs e 33 estatísticas
+(Tabela~\ref{tab:aval-sc1}). Os 122 registos/s medidos coincidem com a estimativa (cerca de 87 logs e 33 estatísticas
 por segundo, secção~\ref{sec:estimativas}). Com duas e cinco vezes mais logs, o p95 fica em 5~ms e o CPU em 4\,\%:
 o custo de um lote não cresce com o número de registos (ADR-0005), e o veredicto não depende de o perfil de logs
 estar certo.
@@ -292,8 +292,8 @@ na página de erros, o nível como \emph{badge} colorido e uma coluna para o amb
 \paragraph{\cen{TE1}--\cen{TE3}: CI, \emph{handlers} e tempo.}
 Nos últimos 20 \emph{runs} de cada repositório, o CI demorou em mediana entre 89~s (\texttt{monitor-api}) e 141~s
 (\texttt{monitor-central}), e no máximo 401~s, para um alvo de 10~minutos. Testes, integração e vulnerabilidades
-bloqueiam o \emph{merge}, e o \emph{quality gate} recusou PR por cobertura do código novo abaixo de 80\,\%; o lint
-ainda só reporta, por isso \cen{TE1} se cumpre em parte. A cobertura unitária dos \emph{handlers} é de 95,6\,\%, em
+bloqueiam o \emph{merge}; o lint e o \emph{quality gate} do SonarQube Cloud ainda só reportam, por isso \cen{TE1} se
+cumpre em parte. A cobertura unitária dos \emph{handlers} é de 95,6\,\%, em
 testes de 0,2~s sem base de dados (\cen{TE2}). Não há \texttt{time.Sleep} nos testes: o resumo diário testa-se com
 relógio e fuso controlados (antes, às e depois das 9~h, fim do mês, mudança de hora, outro fuso), e os testes do SDK
 avançam um relógio falso, numa \emph{suite} de 2,2~s (\cen{TE3}).

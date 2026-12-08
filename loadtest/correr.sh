@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Corre os testes de carga de uma iteração e gera as tabelas do relatório (D10).
+# Corre os testes de carga de uma iteração e gera as tabelas do relatório.
 #
 # Uso:  loadtest/correr.sh <iteração> [medições...]
-#       loadtest/correr.sh baseline                  # todas as medições (~55 min)
+#       loadtest/correr.sh iter-7                    # todas as medições (~55 min)
 #       HOSTS=50 DURACAO=2m loadtest/correr.sh ensaio nominal   # ensaio rápido
 #
 # Medições: nominal, nominal-x2, nominal-x5 (sensibilidade), noisy-neighbour, recovery-storm e

@@ -1,4 +1,4 @@
-# AV2 (D7, ADR-0013): linha de base, probes antes do D7 (central 7cb48f6, branch do D15)
+# AV2 (ADR-0013): primeira versão das probes, em páginas (central 7cb48f6)
 # 2026-11-21T10:00Z; go version go1.27.4 linux/amd64; PostgreSQL 16 em contentor; endpoints num httptest local
 # cd monitor-central && MONITOR_MEDIR_AV2=1 MONITOR_TEST_DSN=... go test -tags integration -run TestAV2MeasureProbeCycle -v ./internal/integration
 

@@ -14,7 +14,7 @@ versionados.
 Com 1\,000 \emph{hosts} simulados, a ingestão normal tem um p95 de 5~ms. Uma hora de dados acumulados durante uma
 falha do central (441\,000 registos) é absorvida em menos de um minuto, sem perdas nem duplicados, e o
 \emph{dashboard} responde abaixo de 1~s com 30 dias de dados. Cumprem-se 20 dos 23 cenários, e três em parte: a
-escala horizontal está limitada pela escrita na base de dados; no CI, o lint só reporta; e, para um SDK noutra
+escala horizontal está limitada pela escrita na base de dados; no CI, o lint e o \emph{quality gate} só reportam; e, para um SDK noutra
 linguagem, há o contrato e a bateria de conformidade, mas só o SDK em Go passou por ela.
 
 \medskip

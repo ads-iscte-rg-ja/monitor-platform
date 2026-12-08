@@ -1,4 +1,4 @@
-# ADR-0001: Registar as decisões arquiteturais em ADRs no monitor-platform
+# ADR-0001: Registar as decisões arquiteturais em ADRs
 
 * **Estado:** Aceite
 * **Data:** 2026-11-18

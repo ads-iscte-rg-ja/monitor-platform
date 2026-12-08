@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera o histórico sintético de SC4 (D9): N dias de estatísticas e logs dos hosts de carga.
+"""Gera o histórico sintético de SC4 (ADR-0017): N dias de estatísticas e logs dos hosts de carga.
 
 Os hosts têm de existir (provisionar.py). O ritmo é o do k6 (ingestao.js) e o perfil de cada host
 vem do índice no nome, como em provisionar.py: estatísticas a cada 30 s em todos os hosts; erros a

@@ -1,4 +1,4 @@
-# ADR-0004: Medir primeiro — métricas Prometheus num listener interno e logs estruturados
+# ADR-0004: Medir primeiro: métricas Prometheus num listener interno e logs estruturados
 
 * **Estado:** Aceite
 * **Data:** 2026-11-19

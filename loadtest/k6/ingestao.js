@@ -1,4 +1,4 @@
-// Testes de carga da ingestão (D10). Cada VU é um host e comporta-se como o monitor-remote:
+// Testes de carga da ingestão. Cada VU é um host e comporta-se como o monitor-remote:
 // estatísticas a cada 30 s, erros a cada 10 s, lotes de até 100 registos, os mais recentes
 // primeiro, novas tentativas nas falhas transitórias e paragem nas definitivas (ADR-0003).
 //

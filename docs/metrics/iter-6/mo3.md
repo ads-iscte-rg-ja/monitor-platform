@@ -1,10 +1,10 @@
 # MO3: uma alteração de apresentação não toca em `services` nem `repositories`
 
-**Cenário (relatório, cap. 4):** mudança de apresentação de uma página → 0 alterações em `services` e
+**Cenário (relatório, capítulo 3):** mudança de apresentação de uma página → 0 alterações em `services` e
 `repositories`.
 
 **Método (21/11/2026):** experiência controlada numa cópia do `monitor-central` (`main@7f62c12` mais as
-alterações por commitar do Passo 9), descartada no fim. Duas alterações de apresentação típicas, escolhidas
+alterações do ADR-0017 ainda por commitar), descartada no fim. Duas alterações de apresentação típicas, escolhidas
 antes de olhar para o código que as serve:
 
 * **A, *dashboard*:** os incidentes abertos passam a ser o primeiro cartão; o cartão de erros passa a mostrar

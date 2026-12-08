@@ -119,7 +119,7 @@ desempenho de registar um erro tem de continuar desprezável para a aplicação.
   A bateria encontrou dois defeitos antes de passar, ambos corrigidos e cobertos por teste: o remote contava o
   tempo em que esteve parado contra o *lease* (C6/C13: um `app_lost` falso de uma aplicação viva), e o SDK
   aumentava o intervalo entre tentativas a cada `Log` durante uma falha (renovação 9,7 s depois de o remote
-  voltar, com um *lease* de 2 s; `TestTheLeaseIsRenewedSoonAfterAnOutage`).
+  voltar, com um *lease* de 2 s; `TestRetriesNeverWaitMoreThanHalfALease`).
 * **Remote:** testes do `agentapi` com o repositório real e um socket real: registo, validação (os mesmos
   casos que a quarentena), sequências e duplicados, ciclo de vida da instância, falhas do *buffer* como
   `UNAVAILABLE` sem detalhes, socket antigo substituído e ficheiro que não é socket recusado.

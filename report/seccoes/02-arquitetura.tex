@@ -23,7 +23,7 @@ enviam os emails e aplicam a retenção. O operador usa o \emph{dashboard} no \e
   \node[umlcomp, below=8mm of app] (rem) {monitor-remote};
   \node[umlart, below=8mm of rem] (buf) {«database»\\[-1pt]{\scriptsize \emph{buffer} SQLite}};
   \draw[umlconn] (app) -- node[lbl, right, align=center] {gRPC local\\(\emph{socket} Unix)} (rem);
-  \draw[umldep] (rem) -- node[lbl, left] {grava, lê, marca} (buf);
+  \draw[umldep] (rem) -- node[lbl, right, align=left] {grava, lê,\\marca} (buf);
   \node[umlnode, fit=(app)(buf)(rem), label={[font=\scriptsize\bfseries, align=center]above:«device»\\\emph{host} [1\,000]}] (host) {};
   % servidor central
   \node[umlcomp, right=30mm of rem] (nginx) {nginx\\[-1pt]{\scriptsize balanceador}};
@@ -138,7 +138,7 @@ depois de uma resposta perdida, devolve os mesmos identificadores sem gravar nad
   \foreach \x/\a/\b in {3/1.8/2.15, 6.2/1.2/2.4, 3/3.7/4.5, 6.2/3.7/15.3, 10/5.5/7.8, 10/11.2/14.1, 13.6/11.2/13.3}
     \fill[white, draw=iscte] (\x-0.07,\a) rectangle (\x+0.07,\b);
   % mensagens
-  \draw[umlmsg] (0,1.2) -- node[m, pos=0.25] {Log(erro, seq.)} (6.2,1.2);
+  \draw[umlmsg] (0,1.2) -- node[font=\scriptsize, below, inner sep=1pt, pos=0.25] {Log(erro, seq.)} (6.2,1.2);
   \draw[umlmsg] (6.2,1.8) -- node[m] {grava (transação)} (3,1.8);
   \draw[umlret] (6.2,2.4) -- node[m, pos=0.25] {OK} (0,2.4);
   \draw[umlmsg] (6.2,3.7) -- node[m] {pendentes(100)} (3,3.7);
@@ -147,7 +147,7 @@ depois de uma resposta perdida, devolve os mesmos identificadores sem gravar nad
   % fragmento alt
   \draw[iscte] (4.4,6.2) rectangle (14.4,16.3);
   \node[draw=iscte, fill=white, font=\scriptsize\bfseries, anchor=north west, inner sep=2pt] at (4.4,6.2) {alt};
-  \node[font=\scriptsize, anchor=west] at (6.45,6.7) {[admissão cheia, ADR-0006]};
+  \node[font=\scriptsize, anchor=west] at (6.45,6.7) {[admissão cheia]};
   \draw[umlret] (10,7.8) -- node[m] {\texttt{RESOURCE\_EXHAUSTED}} (6.2,7.8);
   \draw[umlmsg] (6.2,8.6) -- ++(0.7,0) -- ++(0,0.8) node[font=\scriptsize, right, pos=0.5] {espera o \texttt{RetryInfo} e repete} -- ++(-0.7,0);
   \draw[dashed, iscte] (4.4,10.2) -- (14.4,10.2);

@@ -277,7 +277,7 @@ junto, e o lint impede o pacote \texttt{alertmetric} de depender do resto. A ava
     \draw[impl] (offline.north) -- (metric.south east);
     \draw[impl] (buffer.north) -- (metric.east);
     \node[cls, left=13mm of metric] (reg) {registry\nodepart{second}Lookup(name) Metric\\All() []Metric\\Names() []string};
-    \draw[usa] (reg) -- node[above, font=\scriptsize\rmfamily] {«create»} (metric);
+    \draw[usa] (reg) -- node[above=2pt, font=\tiny\rmfamily, inner sep=0pt] {«create»} (metric);
     \node[cliente, above=7mm of reg.north west, anchor=south west] (svc) {AlertsService};
     \node[cliente, right=3mm of svc] (repo) {AlertsRepository};
     \node[cliente, right=3mm of repo] (form) {«template» alerts};

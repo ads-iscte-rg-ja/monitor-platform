@@ -1,4 +1,4 @@
-# ADR-0016: Endurecimento por *checklist* (OWASP ASVS 5.0 nível 1): cabeçalhos, CSP, Tailwind local e guarda SSRF
+# ADR-0016: Endurecimento por *checklist* (ASVS 5.0 N1): cabeçalhos, CSP, Tailwind local e guarda SSRF
 
 * **Estado:** Aceite
 * **Data:** 2026-11-21
