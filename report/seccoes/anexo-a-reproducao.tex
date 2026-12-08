@@ -3,8 +3,8 @@
 
 Todas as medições do relatório se repetem a partir do repositório \texttt{monitor-platform}, com os outros
 repositórios clonados ao lado (como em \texttt{monitor-ws/}). Requisitos: Go (a versão do \texttt{go.mod}),
-Docker com Compose, Python~3 e \texttt{openssl}. Os resultados ficam em \texttt{docs/metrics/<iteração>/}, e
-as tabelas do relatório copiam-se com \texttt{make dados ITER=<iteração>} na pasta \texttt{report/}.
+Docker com Compose, Python~3 e \texttt{openssl}. Os resultados ficam em \texttt{docs/metrics/}, numa pasta por medição; as
+medições deste relatório estão em \texttt{iter-6/}, \texttt{iter-7/} e \texttt{iter-8/}.
 
 \paragraph{Verificações do CI, localmente.}
 \begin{verbatim}
@@ -13,10 +13,9 @@ cd ../monitor-central && ../monitor-platform/scripts/ci-local.sh
 # corre se MONITOR_TEST_DSN apontar para um PostgreSQL isolado
 \end{verbatim}
 
-\paragraph{Métricas de código (capítulo~\ref{sec:metricas}).}
+\paragraph{Métricas de código (Tabela~\ref{tab:aval-codigo}).}
 \begin{verbatim}
-scripts/medir.py baseline        # iteração 0
-scripts/medir.py iter-8          # compara com a baseline
+scripts/medir.py iter-8          # resultados em docs/metrics/iter-8/
 \end{verbatim}
 Mede os quatro componentes (o \texttt{monitor-api} só tem código gerado e constantes): \emph{issues} do lint com a configuração partilhada, complexidade,
 acoplamento de Martin, cobertura unitária e de integração (num PostgreSQL~16 temporário) e vulnerabilidades. O
@@ -29,7 +28,7 @@ cd loadtest
 ./correr.sh iter-7 capacidade-1 capacidade-2 capacidade-3     # SC3
 ./correr.sh iter-7 dashboard-30d    # SC4 (~1 h 30 min, ~150 GB)
 ./correr.sh iter-7/repeticao-2 ...  # repetições (as mesmas medições)
-./tabelas.py iter-7 --antes iter-3 \
+./tabelas.py iter-7 \
     --repeticoes iter-7/repeticao-2,iter-7/repeticao-3   # mínimo-máximo
 HOSTS=50 DURACAO=2m ./correr.sh ensaio nominal   # ensaio rápido
 \end{verbatim}

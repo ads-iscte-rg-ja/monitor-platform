@@ -1,0 +1,120 @@
+\section{Limites e evolução}
+\label{sec:evolucao}
+
+\subsection{\emph{Trade-offs} aceites}
+
+Os \emph{trade-offs} que mais pesam na arquitetura são estes:
+\begin{itemize}
+  \item a base de dados partilhada dá as garantias de integridade (registo e recibo na mesma transação), mas é o
+        limite da escrita e um ponto único de falha (ADR-0018, \cen{SC3});
+  \item a entrega \emph{at-least-once} com recibos dispensa transações distribuídas, mas os recibos nunca se apagam
+        (40~GB em 30 dias, gatilho E11);
+  \item o limite do \emph{buffer} protege o disco do \emph{host}, mas numa falha longa perde INFO e WARN, contados e
+        reportados (ADR-0009);
+  \item o controlo de admissão e o \emph{bulkhead} protegem o central recusando trabalho, que os agentes repetem
+        mais tarde: o sistema troca latência por estabilidade (ADR-0006, ADR-0017);
+  \item a API local desacopla os SDKs do \emph{buffer} e abre a porta a outras linguagens, mas um registo feito com
+        o agente parado fica na memória da aplicação e perde-se se ela morrer antes de o agente voltar (ADR-0026).
+\end{itemize}
+
+\subsection{Ameaças à validade}
+\label{sec:ameacas}
+
+\paragraph{Uma só máquina.}
+O gerador de carga, o central, a base de dados e o Prometheus partilham a máquina. Os limites de CPU e memória isolam o
+sistema medido, mas não o disco, a \emph{cache} de páginas nem a rede, que é local e sem perdas. Os números absolutos
+valem para esta máquina.
+
+\paragraph{Carga sintética.}
+Os 1\,000 \emph{hosts} são simulados: o \emph{buffer}, a recolha e o SDK de cada um não estão sob carga, e a API local
+do agente não foi medida sob carga. O histórico de \cen{SC4} é mais regular do que dados reais.
+
+\paragraph{Hipóteses e alvos da equipa.}
+O perfil de logs é uma hipótese; a análise de sensibilidade, com duas e cinco vezes mais logs, reduz a dependência
+dele. Sem enunciado, os 1\,000 \emph{hosts}, os 300~ms e os 15~minutos são propostas justificadas no
+capítulo~\ref{sec:atributos}, e um alvo mais apertado poderia mudar algum veredicto.
+
+\paragraph{Métricas de código e manutenção.}
+As métricas de código são \emph{proxies}, por isso a manutenção também se mediu diretamente: \cen{MO1} com uma
+métrica real, \cen{MO2} com divergências provocadas, \cen{MO3} com uma experiência controlada. O limite de uma
+pessoa-dia de \cen{MO1} não foi cronometrado; o que se verificou foi o número de ficheiros, camadas e migrações
+tocados.
+
+\paragraph{Repetições.}
+Cada cenário de carga correu três vezes. Três execuções mostram o ruído, mas não estimam a variância. O que mais
+variou foi a latência do \emph{dashboard}: com 30 dias, as métricas de 24~h e de um mês (15 a 166 e 188 a 652~ms no
+p95); durante \cen{SC2}, 44 a 168~ms; sob \cen{SC3}, 84 a 194~ms. O débito, as recusas e as contagens variaram
+pouco (\cen{SC3}: menos de 2\,\%), e nenhum veredicto mudou entre execuções.
+
+\paragraph{A equipa mediu o seu próprio trabalho.}
+Para o compensar, os critérios de decisão foram escritos antes de medir sempre que possível (ADR-0017), os
+resultados negativos estão no relatório (\cen{SC3}, \cen{TE1}, \cen{IO2}), e os dados e os \emph{scripts} estão no
+repositório. A bateria de conformidade e o agente de carga em JavaScript também foram escritos por quem escreveu os
+contratos.
+
+\subsection{Para lá de 1\,000 \emph{hosts}}
+
+\paragraph{O que se sabe da escala atual.}
+Com 1\,000 \emph{hosts} entram cerca de 122 registos/s; 31 dias ocupam 143~GB (4,6~GB por dia, 28\,\% de recibos); e
+uma instância confirma cerca de 22\,000 registos/s. A 10\,000 \emph{hosts}, por extrapolação linear, seriam
+1\,200 registos/s (dentro da capacidade), 46~GB por dia e 1,4~TB em 30 dias: o armazenamento chega primeiro a um
+limite, e não o débito.
+
+Cada evolução da Tabela~\ref{tab:evolucao} tem um \textbf{gatilho medível}, com as métricas que o central já
+expõe. A arquitetura muda quando um gatilho dispara, e não por antecipação. A ordem esperada começa pelo
+armazenamento (E2, E10, E11) e segue pela competição pelo CPU (E3); a fila de ingestão (E1) e a escala das escritas
+(E9) só fazem sentido bem depois dos 10\,000 \emph{hosts}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Evoluções para lá de 1\,000 \emph{hosts}, com o gatilho que as tornaria necessárias}
+  \label{tab:evolucao}
+  \begin{tabularx}{\linewidth}{lYL{0.27\linewidth}L{0.17\linewidth}}
+    \toprule
+    & Evolução & Gatilho (medido) & Tática ou estilo \\
+    \midrule
+    E1 & Fila de ingestão (NATS JetStream, Kafka): a API só valida e publica; \emph{consumers} escrevem em lote & p95 de escrita na BD $>$ 200~ms, ou rejeições por sobrecarga $>$ 5\,\% em regime normal & \emph{Use an Intermediary}; \emph{event-driven} com \emph{broker} \\
+    E2 & TimescaleDB: \emph{hypertables}, agregados contínuos, compressão & \emph{dashboard} p95 $>$ 1~s com 30 dias, ou armazenamento $>$ 500~GB & \emph{Maintain Multiple Copies of Data} \\
+    E3 & \texttt{ingest}, \texttt{web} e \texttt{worker} em \emph{deploys} separados (o \texttt{APP\_ROLE} já o prepara) & ingestão e \emph{dashboard} a competir pelo CPU do central & \emph{Split Module}; \emph{service-based} \\
+    E4 & Réplicas de leitura para o \emph{dashboard}; alta disponibilidade do PostgreSQL & CPU da BD $>$ 70\,\% com leituras dominantes; um requisito de RTO & \emph{Maintain Multiple Copies}, \emph{Active/Passive Redundancy} \\
+    E5 & Alertas avaliados à entrada dos dados, em vez de a cada 15~s & ciclo de avaliação $>$ 5~s & \emph{Limit Event Response}; Observer \\
+    E6 & OpenTelemetry: um \emph{trace} do remote ao central e à BD & diagnóstico de latência entre serviços, depois de E1 ou E3 & \emph{Monitor} \\
+    E7 & \emph{Probes} repartidas entre instâncias (\emph{hash} por \emph{host}) & intervalo entre \emph{probes} $>$ 45~s (\cen{AV2}) & \emph{Introduce Concurrency} \\
+    E8 & Agregação e amostragem na origem (``a mesma mensagem $\times$1\,000'') & o custo de rede ou de disco domina, ou descartes do \emph{buffer} frequentes (ADR-0009) & \emph{Manage Sampling Rate} \\
+    E9 & Escalar as escritas: \emph{group commit} do WAL, depois particionar por \emph{host} em vários nós (Citus) & débito sustentado acima de metade do medido em \cen{SC3}, ou ingestão p95 $>$ 200~ms em regime normal & \emph{Increase Resources}, partições \\
+    E10 & Particionamento diário com \texttt{DROP PARTITION} (ADR-0017) & retenção com p95 $>$ 15~s, ingestão +20\,\% durante a retenção, ou expirados a crescer & \emph{Reduce Overhead} \\
+    E11 & Recibos de deduplicação com um horizonte (a idade máxima de um registo no \emph{buffer}) & \texttt{telemetry\_receipts} maior do que as tabelas de dados & \emph{Bound Queue Sizes}, aplicado a dados \\
+    E12 & Índice \texttt{pg\_trgm}, ou janela temporal por omissão, na pesquisa de erros por texto & a pesquisa usada a sério, com o prazo de 10~s atingido & \emph{Increase Resource Efficiency} \\
+    E13 & Malha privada entre o central, os remotes e os operadores (Tailscale, ou Headscale para não depender de um serviço externo), com MagicDNS e ACL por etiqueta: os remotes só chegam à porta de ingestão, o central só às \emph{probes}, os operadores só ao \emph{dashboard}; as portas deixam de estar expostas à Internet. Mantêm-se a chave por \emph{host} e o TLS (defesa em profundidade) & \emph{hosts} fora de uma rede privada de confiança, \emph{probes} para \emph{hosts} atrás de NAT, ou um requisito de identidade forte por máquina & \emph{Limit Access}, \emph{Authenticate Actors}, \emph{Limit Exposure} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Opções adiadas e rejeitadas}
+
+A Tabela~\ref{tab:rejeitadas} junta as opções consideradas e não seguidas; as alternativas de cada decisão estão no
+seu ADR.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Decisões rejeitadas e adiadas}
+  \label{tab:rejeitadas}
+  \begin{tabularx}{\linewidth}{L{0.23\linewidth}lY}
+    \toprule
+    Proposta & Decisão & Razão \\
+    \midrule
+    Reescrever em microserviços & rejeitada & Transação partilhada entre registo, recibo e alertas; operação incomportável para duas pessoas; mais fronteiras de rede (secção~\ref{sec:estilo}) \\
+    \emph{Broker} (Kafka, RabbitMQ) já & adiada (E1) & Os recibos já dão \emph{at-least-once} sem duplicados; o \emph{broker} acrescenta latência, indireção e um ponto de falha \\
+    Particionar a telemetria & adiada (E10) & As consultas do \emph{dashboard} não filtram por tempo, e nenhuma condição do ADR-0017 se verifica (secção~\ref{sec:sc4}) \\
+    Escalar a base de dados para \cen{SC3} & adiada (E9) & Folga medida de cerca de 180 vezes o regime normal (secção~\ref{sec:aval-sc3}) \\
+    Justiça por \emph{host} na ingestão & não implementada & Um \emph{host} em rajada não atrasa os outros (\cen{SC5}); desenhada no ADR-0006, com gatilho \\
+    SPA no lugar dos \emph{templates} & rejeitada & Um passo de \emph{build} e uma API JSON completa para páginas de leitura; \cen{MO3} cumpre-se com os \emph{templates} (ADR-0019) \\
+    Alertas em tempo real (\emph{push}) & adiada (E5) & O \emph{polling} de 15~s cumpre \cen{AV2} e mantém as métricas sem estado (ADR-0008) \\
+    Migrações no SQLite do remote & adiada & Recusar um \emph{buffer} incompatível é seguro enquanto não houver \emph{hosts} com dados por entregar durante uma atualização (ADR-0020) \\
+    mTLS entre remote e central & adiada & Exige uma CA e o ciclo de vida dos certificados em cada \emph{host}; a chave por \emph{host} com HMAC chega ao modelo de ameaças atual (ADR-0023); a malha da E13 dá a identidade forte por máquina sem uma CA própria \\
+    Kubernetes & rejeitada & O Compose com \texttt{--scale} demonstra \cen{SC3}; é infraestrutura e não muda nenhuma decisão de arquitetura \\
+    SDK com recurso ao SQLite (ou a uma fila em disco) com o agente parado & adiada & Daria durabilidade com o agente parado, mas faria do esquema do \emph{buffer} um contrato de cada SDK; gatilho: perdas medidas por reinícios longos do agente (ADR-0026) \\
+    Estado de cada aplicação no \emph{dashboard} & adiada & Os eventos \texttt{app\_crash} e \texttt{app\_lost} chegam para os alertas; gatilho: precisar de ver cada aplicação \emph{online} ou perdida (ADR-0024) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

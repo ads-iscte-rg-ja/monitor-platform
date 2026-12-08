@@ -1,0 +1,36 @@
+\section{Conclusões}
+\label{sec:conclusoes}
+
+O Monitor é um sistema distribuído com duas unidades: um agente em cada \emph{host}, que guarda antes de entregar, e
+um central em camadas, replicável sobre uma base de dados partilhada. A arquitetura parte de seis objetivos de
+negócio, ordena os atributos de qualidade que deles saem e concretiza-os em 23 cenários com uma medida. Cada mecanismo
+está ligado à tática que o justifica, ao \emph{trade-off} que aceita e a um ADR.
+
+\paragraph{Escalabilidade.}
+Com 1\,000 \emph{hosts}, a ingestão normal tem um p95 de 5~ms, e uma hora de \emph{backlog} é absorvida em menos de
+um minuto com o \emph{dashboard} abaixo de 170~ms. Trinta dias de dados não abrandam a ingestão nem levam o
+\emph{dashboard} acima de 0,7~s. Os mecanismos são locais (escritas em lote, controlo de admissão, consultas de custo
+limitado, um \emph{bulkhead}) e não exigiram mudar de estilo. A escala horizontal cumpre-se na coordenação mas não no
+débito: o limite é a escrita na base de dados, longe da carga prevista, com o gatilho E9 para quando deixar de ser.
+
+\paragraph{Disponibilidade.}
+Uma hora com o central em baixo termina com 0 registos perdidos e 0 duplicados, medido ponta a ponta. O
+\emph{buffer} tem limite e perde primeiro o que menos importa, sempre contado; um registo inválido vai para
+quarentena sem bloquear os outros; e uma aplicação que morre sem o dizer é reportada em segundos.
+
+\paragraph{Manutenção e testabilidade.}
+Os componentes só se conhecem por contratos versionados e verificados no CI. Uma métrica de alerta nova é um ficheiro
+e uma migração, uma alteração de apresentação não toca nas camadas de baixo, e o tempo testa-se sem esperar. O lint
+ainda não bloqueia o \emph{merge}, a parte de \cen{TE1} que falta.
+
+\paragraph{Segurança e interoperabilidade.}
+A segurança cumpre o nível 1 do OWASP ASVS, com três riscos aceites e um gatilho. Os contratos são independentes da
+linguagem e a bateria de conformidade diz o que um SDK tem de fazer, mas só o SDK em Go a passa.
+
+\paragraph{Trabalho futuro.}
+O plano do capítulo~\ref{sec:evolucao}, pela ordem dos gatilhos, a começar pelo armazenamento. Na segurança, o
+passo seguinte é tirar a ingestão e o \emph{dashboard} da Internet com uma malha privada (E13). Isso aproxima o sistema de uma
+arquitetura \emph{zero trust}: cada ligação é autenticada pela identidade da máquina e limitada por ACL, sem
+confiança na rede, e mantêm-se a chave por \emph{host} e o TLS. Fica por demonstrar o que a arquitetura promete às
+outras equipas: um SDK noutra linguagem escrito por quem não escreveu a bateria de conformidade (\cen{IO2}), e o
+tempo que um programador leva a juntar uma métrica de alerta nova (\cen{MO1}).

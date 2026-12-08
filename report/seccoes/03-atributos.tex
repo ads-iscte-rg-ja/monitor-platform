@@ -1,12 +1,14 @@
-\section{Requisitos arquiteturais}
-\label{sec:requisitos}
+\section{Atributos de qualidade}
+\label{sec:atributos}
 
-Este capítulo deriva os ASR dos objetivos (Tabela~\ref{tab:objetivos}): prioriza os atributos, explicita os
-conflitos, estima a carga a 1\,000 \emph{hosts} e organiza os cenários numa \emph{utility tree}.
+Este capítulo deriva dos objetivos (Tabela~\ref{tab:objetivos}) os requisitos que moldam a arquitetura: ordena os
+atributos de qualidade, decide os conflitos entre eles, estima a carga a 1\,000 \emph{hosts} e organiza os cenários
+numa \emph{utility tree}.
 
-\subsection{Priorização dos atributos de qualidade}
+\subsection{Prioridades}
 
-A ordem da Tabela~\ref{tab:ranking} decide onde se investe o tempo e que lado ganha num conflito.
+A ordem da Tabela~\ref{tab:ranking} decide onde se investe e que lado ganha quando dois atributos entram em
+conflito.
 
 \begin{table}[htbp]
   \centering\small
@@ -17,22 +19,22 @@ A ordem da Tabela~\ref{tab:ranking} decide onde se investe o tempo e que lado ga
     & QA & Prioridade & Justificação \\
     \midrule
     1 & Scalability & Alta & G3. É também o atributo com mais impacto arquitetural: passar de uma para N instâncias, ou de tabelas simples para particionadas, é caro de fazer tarde \\
-    2 & Modifiability & Alta & G4. A maior parte do custo do software ocorre depois da primeira versão~\cite{bastofernandes2026}; aqui a mudança é garantida, porque o sistema continua a ser desenvolvido e a interface é a parte que mais muda \\
-    3 & Availability (com integridade dos dados) & Alta & G1, G2. Num monitor é um requisito do domínio, e já estava quase toda implementada \\
-    4 & Testability & Alta (habilitador) & Não é um fim: é o que permite mudar e escalar sem regressões. Os testes de integração partidos sem ninguém saber mostraram o risco \\
+    2 & Modifiability & Alta & G4. A maior parte do custo do software ocorre depois da primeira versão; aqui a mudança é garantida, porque o sistema continua a ser desenvolvido e a interface é a parte que mais muda \\
+    3 & Availability (com integridade dos dados) & Alta & G1, G2. Num monitor é um requisito do domínio: perder dados durante um incidente anula o produto \\
+    4 & Testability & Alta (habilitador) & Não é um fim: é o que permite mudar e escalar sem regressões, com uma equipa de duas pessoas \\
     5 & Monitorability & Média-alta & Sem medições não se demonstra escalabilidade, e o monitor tem de mostrar as suas próprias perdas \\
-    6 & Security & Média & G5. A base já é sólida (HMAC, CSRF, bcrypt, auditoria) e o sistema não guarda dados pessoais sensíveis. Avalia-se por \emph{checklist} \\
+    6 & Security & Média & G5. Os controlos de base existem (HMAC, CSRF, bcrypt, auditoria), e o sistema não guarda dados pessoais sensíveis. Avalia-se por \emph{checklist} \\
     7 & Performance & Média, subordinada & A telemetria é assíncrona: ninguém distingue 50 de 200~ms na ingestão de uma amostra; interessa o débito sob carga crescente, medido como escalabilidade, e a latência do \emph{dashboard} \\
-    8 & Interoperability & Baixa-média & Há um único agente. O contrato fica documentado para agentes futuros. Subiu depois da última iteração, com SDKs noutras linguagens como objetivo (\cen{IO2}) \\
+    8 & Interoperability & Baixa-média & Um só agente e um só SDK hoje; os contratos ficam prontos para agentes e SDKs noutras linguagens (G6) \\
     9 & Usability & Baixa & Fora do âmbito de um trabalho de arquitetura; garante-se só o suporte: a separação MVC (\cen{MO3}) \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\subsection{Trade-offs explícitos}
+\subsection{\emph{Trade-offs}}
 
-Cada tática melhora um atributo sem olhar aos outros, por isso os conflitos decidem-se explicitamente
-(Tabela~\ref{tab:tradeoffs}).
+Uma tática melhora um atributo sem olhar aos outros, por isso cada conflito tem uma escolha explícita e uma tática
+que limita o custo dessa escolha (Tabela~\ref{tab:tradeoffs}).
 
 \begin{table}[htbp]
   \centering\small
@@ -47,18 +49,18 @@ Cada tática melhora um atributo sem olhar aos outros, por isso os conflitos dec
     Scalability vs.\ Availability & O controlo de admissão rejeita pedidos por sobrecarga, mas sem perder dados: o remote guarda e volta a tentar & Limit Event Response no central; Retry com o atraso indicado pelo central \\
     Modifiability vs.\ Performance & Estratégias por métrica de alerta, mas uma única consulta \emph{set-based} montada a partir delas & Increase Cohesion sem consultas N+1 \\
     Security vs.\ Performance & Aceitar o custo: o HMAC custa microssegundos; o bcrypt só corre no \emph{login} & --- \\
-    Security vs.\ Modifiability da UI & CSP primeiro em modo \emph{Report-Only}, depois aplicada quando a interface estiver adaptada & Change Default Settings, faseado \\
+    Security vs.\ Modifiability da UI & CSP aplicada por omissão, sem \emph{scripts inline}; um modo \emph{Report-Only} e um \emph{endpoint} de relatórios mostram o que uma alteração da interface partiria & Change Default Settings \\
     Testability vs.\ simplicidade & Interfaces pequenas, definidas por quem as consome & Abstract Data Sources; Limit Nondeterminism (relógio injetado) \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\subsection{Estimativas para 1\,000 hosts}
+\subsection{Estimativas para 1\,000 \emph{hosts}}
 \label{sec:estimativas}
 
-Os números dos cenários vêm de estimativas \emph{back-of-the-envelope} feitas antes de medir
-(Tabela~\ref{tab:estimativas}); intervalos, \emph{timeout}, concorrência e ligações vêm do código, e o tamanho das
-linhas e as regras por \emph{host} são estimados.
+Os números dos cenários vêm de estimativas \emph{back-of-the-envelope} (Tabela~\ref{tab:estimativas}). Os
+intervalos, o \emph{timeout}, a concorrência e as ligações são os do código; o tamanho das linhas e as regras por
+\emph{host} são estimados.
 
 \begin{table}[htbp]
   \centering\small
@@ -72,21 +74,21 @@ linhas e as regras por \emph{host} são estimados.
     Linhas de estatísticas & 33/s × 86\,400~s & 2,9~M/dia ($\approx$0,6~GB/dia; 17~GB em 30 dias) \\
     Linhas de logs & perfil da Tabela~\ref{tab:perfil-logs}, sem rajadas & $\approx$90/s: 7,6~M/dia ($\approx$7,6~GB/dia, $\approx$1~KB/linha) \\
     \emph{Backlog} após 1~h em baixo & 120\,000 estatísticas + 90/s × 3\,600~s de logs & $\approx$435\,000 linhas \\
-    Verificação de disponibilidade, pior caso & 1\,000 × 5~s de \emph{timeout} / 8 em paralelo & 625~s por ciclo, contra um intervalo de 30~s \\
-    Resolução de alertas & 1\,000 \emph{hosts} × $\sim$6 regras, a cada 15~s & até 400 UPDATE/s só para resolver alertas \\
+    \emph{Probes} com metade dos \emph{hosts} sem resposta & 500 × 5~s de \emph{timeout} a cada 30~s & $\approx$83 \emph{probes} em curso em média \\
+    Alertas resolvidos regra a regra & 1\,000 \emph{hosts} × $\sim$6 regras, a cada 15~s & até 400 UPDATE/s só para resolver alertas \\
     Ligações à base de dados com 3 instâncias & 3 × 25 & 75 das 100 permitidas por omissão \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-\textbf{A ingestão nominal é trivial} (33 pedidos/s). Os problemas de escala estão em pontos concretos: escritas
-linha a linha (S2), falta de admissão na recuperação (S4), verificação de disponibilidade por páginas (S1),
-crescimento dos dados (S7) e logs sem limite (S9, S10). Por isso cada um tem uma tática localizada, e não uma
-reescrita.
+\textbf{A ingestão nominal é trivial} (33 pedidos/s). As estimativas apontam os sítios onde um desenho ingénuo não
+escala: gravar linha a linha, aceitar todos os pedidos de uma recuperação ao mesmo tempo, verificar a
+disponibilidade em páginas sequenciais, resolver alertas regra a regra, e deixar crescer os dados e os logs sem
+limite. Cada um tem um mecanismo localizado (secção~\ref{sec:g-escala}), e nenhum exige mudar de estilo.
 
 \paragraph{Volume de logs imprevisível.}
-Os logs de um \emph{host} vão de zero a muito altos quando uma aplicação entra em ciclo de erro: o sistema
-desenha-se para a cauda, não para a média. Os testes de carga usam o perfil da Tabela~\ref{tab:perfil-logs}, uma
+Os logs de um \emph{host} vão de zero a muito altos quando uma aplicação entra em ciclo de erro, por isso o sistema
+desenha-se para a cauda e não para a média. Os testes de carga usam o perfil da Tabela~\ref{tab:perfil-logs}, uma
 hipótese explícita da equipa.
 
 \begin{table}[htbp]
@@ -106,16 +108,16 @@ hipótese explícita da equipa.
 \end{table}
 
 Cada categoria fica uma ordem de grandeza acima da anterior. São erros de aplicações, não acessos: um por segundo
-sem parar (86 mil por dia) já é uma aplicação avariada. As rajadas são o estímulo de \cen{SC5} e não entram na média.
-A avaliação repete o cenário principal com duas e cinco vezes mais logs.
+sem parar (86 mil por dia) já é uma aplicação avariada. As rajadas são o estímulo de \cen{SC5} e não entram na média,
+e a avaliação repete o regime normal com duas e cinco vezes mais logs. O perfil mostra dois riscos: com o central em
+baixo, uma aplicação ruidosa pode encher o disco do \emph{host} através do \emph{buffer}; e um \emph{host} em rajada
+pode atrasar os outros na ingestão.
 
-O perfil revela dois riscos: com o central em baixo, uma aplicação ruidosa enche o \emph{buffer} e o disco do
-\emph{host} (S9); e, sem justiça entre \emph{hosts}, um em rajada pode atrasar os outros (S10).
+\subsection{\emph{Utility tree}}
 
-\subsection{Utility tree}
-
-Na \emph{utility tree} (Tabela~\ref{tab:utility}), cada folha é um cenário classificado por (valor de negócio,
-impacto arquitetural)~\cite{bastofernandes2026}.
+Na \emph{utility tree} (Tabela~\ref{tab:utility}), cada folha é um cenário classificado pelo valor de negócio e pelo
+impacto na arquitetura, em H, M e L. Os cenários (H,H) são \cen{SC1}--\cen{SC3}, \cen{SC5}, \cen{MO1}, \cen{AV1} e
+\cen{SE1}; a escalabilidade, com mais cenários (H,H), é o atributo que mais pesa no desenho.
 
 \begin{table}[htbp]
   \centering\small
@@ -139,7 +141,7 @@ impacto arquitetural)~\cite{bastofernandes2026}.
     Availability & Central em baixo & \cen{AV1} & (H,H) & 1~h em baixo: 0 registos perdidos, 0 duplicados \\
      & Deteção & \cen{AV2} & (H,M) & \emph{Host} sem resposta: alerta em $\le$ \emph{timeout} + 60~s, mesmo com 1\,000 \emph{hosts} \\
      & Recuperação & \cen{AV3} & (M,M) & Erro 4xx transitório: entrega retomada em $\le$ 5~min sem reiniciar o remote \\
-     & Aplicações$^{*}$ & \cen{AV5} & (H,M) & Aplicação morre sem reportar (\emph{panic}, \texttt{fatal error}, \texttt{SIGKILL}): evento no central em $\le$ 60~s; nenhum numa saída limpa \\
+     & Aplicações & \cen{AV5} & (H,M) & Aplicação morre sem reportar (\emph{panic}, \texttt{fatal error}, \texttt{SIGKILL}): evento no central em $\le$ 60~s; nenhum numa saída limpa \\
     \midrule
     Testability & CI & \cen{TE1} & (H,M) & \emph{Push} ou PR: CI em $\le$ 10~min; uma falha bloqueia o \emph{merge} \\
      & Isolamento & \cen{TE2} & (M,M) & \emph{Handlers} testáveis com \emph{fakes}; cobertura dos \emph{handlers} $\ge$ 60\,\% \\
@@ -148,25 +150,20 @@ impacto arquitetural)~\cite{bastofernandes2026}.
     Monitorability & Perdas visíveis & \cen{MN1} & (H,M) & Quarentena num \emph{host}: visível no central em $\le$ 1 ciclo \\
      & Saúde interna & \cen{MN2} & (M,M) & \emph{Job} de fundo parado: \texttt{/health/ready} falha em $\le$ 2 intervalos \\
     \midrule
-    Security & Autenticação & \cen{SE1} & (H,H) & Chave inválida ou revogada: 401 e nada persistido (já cumprido) \\
+    Security & Autenticação & \cen{SE1} & (H,H) & Chave inválida ou revogada: pedido recusado e nada persistido \\
      & \emph{Browser} & \cen{SE2} & (M,M) & XSS e \emph{clickjacking} bloqueados por CSP e \texttt{frame-ancestors} \\
      & SSRF & \cen{SE3} & (M,M) & Verificação de disponibilidade para \emph{loopback} ou metadados de \emph{cloud}: rejeitada \\
     \midrule
     Interoperability & Novos agentes & \cen{IO1} & (L,M) & Agente noutra linguagem implementável só com o contrato publicado \\
-     & Novos SDKs$^{*}$ & \cen{IO2} & (H,M) & SDK noutra linguagem implementável só com o contrato do agente, provado pela bateria de conformidade \\
+     & Novos SDKs & \cen{IO2} & (H,M) & SDK noutra linguagem implementável só com o contrato do agente, provado pela bateria de conformidade \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Os (H,H) são \cen{SC1}--\cen{SC3}, \cen{SC5}, \cen{MO1}, \cen{AV1} e \cen{SE1}; \cen{AV1} e \cen{SE1} só
-precisam de ser demonstrados. A escalabilidade, com mais (H,H), é o eixo das iterações ADD. Os cenários marcados
-com $^{*}$ entraram depois da última iteração: \cen{AV5}, quando se percebeu que uma aplicação podia morrer sem o
-Monitor saber, e \cen{IO2}, quando o objetivo passou a incluir aplicações de outras equipas, noutras linguagens
-(ADR-0024 e ADR-0026).
+\subsection{Cenários detalhados}
 
-\subsection{Cenários de qualidade}
-
-A Tabela~\ref{tab:cenarios} detalha os cenários principais no formato de seis partes.
+A Tabela~\ref{tab:cenarios} detalha os cenários principais nas seis partes: fonte e estímulo, artefacto, ambiente,
+resposta e medida.
 
 \begin{table}[htbp]
   \centering\footnotesize
@@ -191,9 +188,9 @@ A Tabela~\ref{tab:cenarios} detalha os cenários principais no formato de seis p
 \end{table}
 
 \paragraph{Origem dos números.}
-Os 1\,000 \emph{hosts} são a escala escolhida. Os 300~ms são um sinal de saturação, não um requisito de latência.
-Os 15~minutos de \cen{SC2} obrigam a absorver $\approx$435\,000 linhas a $\approx$480/s, além das $\approx$120/s
-normais: cerca de cinco vezes o débito nominal, exigente mas plausível com lotes (\dec{5}). Os fatores de \cen{SC3}
-admitem 10\,\% de perda para a coordenação com duas instâncias e mais com três. Os limites de \cen{MO1} correspondem
-a uma alteração confinada a um módulo. O \emph{atraso} de \cen{SC1} e \cen{SC5} conta do primeiro envio de um lote à
-confirmação, com as novas tentativas; o intervalo de recolha (até 10~s) é fixo por desenho e fica de fora.
+Os 1\,000 \emph{hosts} são a escala escolhida. Os 300~ms de \cen{SC1} são um sinal de saturação, não um requisito
+de latência. Os 15~minutos de \cen{SC2} obrigam a absorver $\approx$435\,000 linhas a $\approx$480/s, além das
+$\approx$120/s normais: cerca de cinco vezes o débito nominal, exigente mas plausível com escritas em lote. Os
+fatores de \cen{SC3} admitem 10\,\% de perda para a coordenação com duas instâncias, e mais com três. Os limites de
+\cen{MO1} correspondem a uma alteração confinada a um módulo. O atraso de \cen{SC1} e \cen{SC5} conta do primeiro
+envio de um lote à sua confirmação, com as novas tentativas.

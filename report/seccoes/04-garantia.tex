@@ -1,0 +1,462 @@
+\section{Como cada atributo é garantido}
+\label{sec:garantia}
+
+A Tabela~\ref{tab:rastreio} liga cada mecanismo do sistema à tática que o justifica, ao ADR onde a decisão está
+registada e aos cenários que o verificam. As secções seguintes explicam, por atributo e pela ordem de prioridade, os
+mecanismos que pesam mais e o \emph{trade-off} que cada um aceita; as alternativas rejeitadas estão nos ADR.
+
+\begin{table}[htbp]
+  \centering\footnotesize
+  \caption{Mecanismos, táticas, decisões e cenários}
+  \label{tab:rastreio}
+  \begin{tabularx}{\linewidth}{L{0.3\linewidth}YL{0.1\linewidth}L{0.13\linewidth}}
+    \toprule
+    Mecanismo & Tática & ADR & Cenários \\
+    \midrule
+    \multicolumn{4}{l}{\textit{Escalabilidade}} \\
+    Escritas em lote, três instruções por lote & Reduce Overhead, Increase Resource Efficiency & 0005 & \cen{SC1}, \cen{SC2} \\
+    Controlo de admissão na ingestão & Limit Event Response, Bound Queue Sizes, Schedule Resources & 0006 & \cen{SC2}, \cen{SC5} \\
+    Consultas de custo limitado e \emph{bulkhead} do \emph{dashboard} & Bound Execution Times, Limit Resources, Maintain Multiple Copies of Computations & 0017 & \cen{SC4} \\
+    Várias instâncias, liderança por \emph{job} & Increase Resources, Active e Passive Redundancy & 0007 & \cen{SC3} \\
+    \emph{Probes} de saúde por vagas e agenda & Introduce Concurrency, Schedule Resources & 0013 & \cen{AV2} \\
+    \multicolumn{4}{l}{\textit{Disponibilidade e integridade}} \\
+    \emph{Store-and-forward} com recibos idempotentes & Retry, Transactions, State Resynchronization & 0020 & \cen{AV1} \\
+    Quarentena de registos inválidos & Ignore Faulty Behavior, Prevent Faults & 0003, 0026 & \cen{AV1}, \cen{MN1} \\
+    \emph{Buffer} com limite e descarte por severidade & Bound Queue Sizes, Prioritize Events, Degradation & 0009 & \cen{AV4} \\
+    Retoma da entrega sem reinício & Retry com cadência fixa & 0011 & \cen{AV3} \\
+    Deteção de mortes das aplicações & Heartbeat, Monitor, Exception Detection & 0024 & \cen{AV5} \\
+    \emph{Outbox} transacional dos emails & Transactions, Retry & 0022 & --- \\
+    \multicolumn{4}{l}{\textit{Manutenção}} \\
+    Contratos em Protocol Buffers versionados & Manage Interfaces, Encapsulate & 0003, 0026 & \cen{MO2}, \cen{IO1}, \cen{IO2} \\
+    Métricas de alerta como \emph{plug-ins} (Strategy) & Increase Cohesion, Reduce Coupling & 0008 & \cen{MO1} \\
+    Uma fonte por repositório para as regras de domínio & Increase Semantic Coherence & 0015 & \cen{MO2} \\
+    Camadas verificadas no CI; interface em \emph{templates} & Restrict Dependencies, MVC & 0019 & \cen{MO3} \\
+    SDK como fachada sem transporte & Encapsulate, Use an Intermediary & 0025 & \cen{IO2} \\
+    \multicolumn{4}{l}{\textit{Testabilidade}} \\
+    Interfaces definidas por quem as usa; relógio e fuso injetados & Abstract Data Sources, Limit Nondeterminism & 0014 & \cen{TE2}, \cen{TE3} \\
+    Teste ponta a ponta e bateria de conformidade & Sandbox & 0012, 0026 & \cen{AV1}, \cen{AV5}, \cen{IO2} \\
+    \multicolumn{4}{l}{\textit{Monitorabilidade}} \\
+    Métricas Prometheus e logs estruturados & Monitor & 0004 & \cen{SC1}--\cen{SC5} \\
+    Estado do \emph{buffer} no central; \texttt{/health/ready} & Heartbeat, Inform Actors, Self-Test & 0010 & \cen{MN1}, \cen{MN2} \\
+    \multicolumn{4}{l}{\textit{Segurança}} \\
+    Chave por \emph{host} guardada como \emph{digest} HMAC & Authenticate Actors, Revoke Access & 0023 & \cen{SE1} \\
+    CSP e cabeçalhos; guarda SSRF nas \emph{probes} & Limit Exposure, Limit Access, Change Default Settings & 0016 & \cen{SE2}, \cen{SE3} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Escalabilidade}
+\label{sec:g-escala}
+
+\paragraph{Escritas em lote (ADR-0005).}
+O central grava um lote em três instruções SQL, seja qual for o tamanho: os recibos de deduplicação num
+\texttt{INSERT \ldots{} FROM unnest(\ldots) ON CONFLICT DO NOTHING RETURNING}, que diz quais registos são novos; esses
+registos num \texttt{INSERT} com \emph{arrays} por coluna; e a atualização do \emph{host}. Dados e recibos ficam na
+mesma transação. O custo de um lote não cresce com o número de registos, e uma ligação à base de dados fica
+ocupada muito menos tempo. O preço é SQL mais complexo, confinado ao repositório e coberto pelos testes de
+integração. \texttt{COPY} seria mais rápido, mas não suporta \texttt{ON CONFLICT} nem devolve os identificadores
+que o agente precisa para marcar os registos como entregues. Os alertas que deixam de estar violados resolvem-se da
+mesma forma, num só \texttt{UPDATE} por ciclo.
+
+\paragraph{Controlo de admissão (ADR-0006).}
+A ingestão em curso está limitada a 60\,\% do \emph{pool} de ligações (\texttt{INGEST\_MAX\_INFLIGHT}, 15 de 25),
+e cada pedido usa uma ligação de cada vez, por isso ficam sempre ligações para o \emph{dashboard} e os
+\emph{jobs}. Acima do limite, o pedido é recusado antes da autenticação com \texttt{RESOURCE\_EXHAUSTED} e um
+atraso aleatório de 1 a 10~s. É o \emph{trade-off} Scalability vs.\ Availability da Tabela~\ref{tab:tradeoffs}:
+rejeitar trabalho seria perder dados num sistema sem memória do lado do cliente, mas aqui o agente guarda e repete,
+e o atraso aleatório evita que os rejeitados voltem todos no mesmo segundo. Esperar por vaga, a alternativa,
+acumularia pedidos em memória no central. A justiça por \emph{host} (um \emph{token bucket}) está desenhada no ADR,
+mas não implementada: medido, um \emph{host} em rajada não atrasa os outros (\cen{SC5}), e o gatilho é esse atraso
+passar de 1~s.
+
+\paragraph{Consultas de custo limitado e um \emph{bulkhead} (ADR-0017).}
+Com 30 dias de dados, o que pesa no \emph{dashboard} não é o volume mas consultas cujo custo cresce com ele. Por
+isso cada consulta tem um custo que depende do que mostra:
+\begin{itemize}
+  \item o último registo de cada \emph{host} lê-se com \texttt{LATERAL} sobre o índice;
+  \item os nomes distintos de aplicações, com um \emph{loose index scan};
+  \item o total de erros conta-se até 10\,001 (``10000+'');
+  \item os erros de hoje vêm de contadores por hora, \emph{host} e nível, mantidos por \emph{triggers} na transação de
+        cada escrita;
+  \item as métricas de um mês leem um índice de cobertura (\texttt{INCLUDE}).
+\end{itemize}
+Por cima, um \emph{bulkhead}: as rotas do \emph{browser} têm até 20\,\% do \emph{pool} e um
+prazo de 10~s, que cancela a consulta. Com os 60\,\% da ingestão, ficam 20\,\% para os \emph{jobs}, e nenhum dos três
+consegue esgotar o \emph{pool} dos outros.
+
+O particionamento por dia, a solução habitual para tabelas de telemetria, não ajudaria nenhuma destas consultas, que
+não filtram por tempo. Fica com um critério escrito no ADR antes de medir: particionar se a retenção aumentar o p95
+da ingestão em mais de 20\,\%, se uma execução passar de 15~s, ou se os registos expirados se acumularem
+(gatilho E10). A retenção apaga em lotes, a cada minuto: telemetria com mais de 30 dias, incidentes resolvidos com
+mais de 180, emails enviados com mais de 30 e auditoria com mais de 365. Os contadores custam um \emph{upsert} por
+lote; acima de 10\,000 erros, o total mostrado deixa de ser exato.
+
+\paragraph{Várias instâncias do central (ADR-0007).}
+As instâncias são iguais e sem estado, atrás de um nginx que distribui pedidos gRPC (e não ligações, que prenderiam
+cada agente a uma instância). Cada \emph{job} tem um líder, escolhido por um \texttt{pg\_try\_advisory\_lock} de
+sessão: se o líder morre, o PostgreSQL liberta o \emph{lock} e outra instância assume. A correção continua a vir da
+idempotência dos \emph{jobs} (\emph{locks} de linha, \texttt{SKIP LOCKED}, índices únicos); a liderança só evita
+trabalho repetido. O limite de tentativas de \emph{login} vive no PostgreSQL, por IP e por conta, para não ser N
+vezes maior com N instâncias, e o \texttt{X-Forwarded-For} só é lido quando o pedido vem do balanceador. Um
+coordenador externo (etcd, Consul) daria o mesmo com mais infraestrutura, quando o PostgreSQL já tem \emph{locks}
+com a semântica certa. O \emph{trade-off} aceite é o do ADR-0018: a base de dados partilhada é ao mesmo tempo o que dá
+as garantias de integridade e o limite da escrita e um ponto único de falha (secção~\ref{sec:aval-sc3}).
+
+\paragraph{\emph{Probes} de saúde escaláveis (ADR-0013).}
+O central verifica o \emph{endpoint} de saúde de cada \emph{host} a cada 30~s. Verificar os \emph{hosts} em páginas, à
+espera da \emph{probe} mais lenta de cada página, faria um ciclo durar minutos com metade dos \emph{hosts} em
+\emph{timeout}. Por isso cada
+\emph{host} guarda a hora da próxima verificação, e o \emph{job} acorda a cada 5~s e reclama só os devidos. O
+mesmo \texttt{UPDATE} marca a verificação seguinte para daqui a 30~s $\pm$ 10\,\%: isso espalha as \emph{probes} e
+impede que um \emph{host} seja verificado duas vezes. Em vez de páginas há vagas (128), das quais cerca de 83 ficam ocupadas no pior caso
+(Tabela~\ref{tab:estimativas}): um \emph{host} lento ocupa uma vaga até 5~s sem atrasar os outros. No pior caso calculado, o intervalo entre \emph{probes} do mesmo \emph{host} é de 38~s,
+53~s até ao alerta, dentro dos 60~s de \cen{AV2}. Custa uma escrita por \emph{probe} (cerca de 33/s) na base de
+dados que já é o estrangulamento; o gatilho para repartir as \emph{probes} entre instâncias (E7) é o intervalo passar
+de 45~s.
+
+\subsection{Disponibilidade e integridade dos dados}
+\label{sec:g-disp}
+
+A Tabela~\ref{tab:vista-disp} segue um registo da aplicação à base de dados e diz, em cada ponto da
+Figura~\ref{fig:cc-final}, que falha se espera e como o sistema responde.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Vista de disponibilidade: o caminho de um registo, do SDK à base de dados}
+  \label{tab:vista-disp}
+  \begin{tabularx}{\linewidth}{cL{0.27\linewidth}YL{0.14\linewidth}}
+    \toprule
+    & Falha & Resposta (tática) & Decisão \\
+    \midrule
+    1 & a aplicação cai logo a seguir a registar & o \texttt{Log} só volta depois de o agente gravar o erro e a entrada na fila numa transação (\emph{Transactions}) & ADR-0026 \\
+    1 & o remote está parado ou a reiniciar & fila limitada em memória no SDK, entregue pela ordem e uma só vez (\emph{Retry}, sequências); cheia, descarta o menos grave & ADR-0026 \\
+    1 & a aplicação morre sem o reportar & \emph{crash output} e \emph{lease} vigiados pelo agente (\emph{Exception Detection}, \emph{Heartbeat}, \emph{Monitor}) & ADR-0024 \\
+    2 & central ou rede em baixo durante horas & \emph{store-and-forward}, \emph{Retry} com \emph{backoff}; limite do \emph{buffer} com descarte por severidade & ADR-0009, ADR-0020 \\
+    2 & um lote rejeitado como inválido & quarentena (\emph{Ignore Faulty Behavior}), visível no central & ADR-0011, ADR-0010 \\
+    3 & uma instância do central cai & o nginx usa outra; a liderança dos \emph{jobs} muda em $\le$ 12~s & ADR-0007 \\
+    4 & o central está sobrecarregado & rejeição com o atraso para nova tentativa (\emph{Shed Load}) & ADR-0006 \\
+    4 & o mesmo lote chega duas vezes & recibo na mesma transação que o registo (idempotência) & ADR-0020 \\
+    5 & uma consulta lenta do \emph{dashboard} & \emph{bulkhead} do \emph{pool} e prazo por pedido & ADR-0017 \\
+    6 & o SMTP está em baixo & \emph{outbox} transacional, com \emph{Retry} & ADR-0022 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{\emph{Store-and-forward} com recibos (ADR-0020).}
+A entrega é \emph{at-least-once}: o agente só marca um registo como entregue depois de o central o confirmar, e
+repete com \emph{backoff} exponencial e \emph{jitter} (até 5~minutos) ou com o atraso pedido pelo central. Repetir
+podia duplicar, por isso o central grava cada registo na mesma transação que um recibo (\emph{host}, tipo,
+identificador de origem), e um reenvio devolve os mesmos identificadores sem gravar nada. O resultado é o que G1
+pede: cada registo chega uma vez, mesmo depois de horas com o central em baixo. O \emph{trade-off} é Availability
+vs.\ Consistency resolvido sem transações distribuídas; o custo são os recibos, que nunca se apagam (40~GB em 30
+dias com 1\,000 \emph{hosts}) e têm um gatilho próprio (E11).
+
+\paragraph{Um registo inválido nunca bloqueia os outros.}
+Um registo que o central não pode aceitar vai para quarentena, e os restantes do lote seguem (\emph{Ignore Faulty
+Behavior}). O central identifica-o por um motivo estável do contrato, e o agente decide pela razão e nunca pelo
+texto. Melhor ainda é não deixar o registo entrar: o agente aplica à entrada as mesmas regras que aplica antes de
+enviar (\emph{Prevent Faults}). Além dos tamanhos e do momento, essas regras incluem o que o transporte e o
+PostgreSQL recusam e que, de outro modo, faria falhar o lote inteiro em cada tentativa. São o texto que não é UTF-8, o carácter NUL e, nos metadados \texttt{jsonb}, o escape \texttt{\textbackslash u0000}, \emph{surrogates} UTF-16
+soltos e números fora do tipo \texttt{numeric}. O agente e o central usam o mesmo ficheiro para estas regras, e o
+CI compara as duas cópias.
+
+\paragraph{\emph{Buffer} com limite (ADR-0009).}
+Com o central em baixo e uma aplicação em ciclo de erro, um \emph{buffer} sem limite enchia o disco do \emph{host}
+que o Monitor devia proteger. O tamanho mede-se pelas páginas em uso do SQLite, sem ler dados, contra um limite
+suave (\texttt{BUFFER\_MAX\_MB}, 512~MiB) e um rígido (o dobro). Um \emph{worker} verifica-os a cada 10~s e descarta
+pela ordem da Figura~\ref{fig:d19}. A severidade decide a ordem (\emph{Prioritize Events}): perdem-se primeiro os
+registos que menos explicam um incidente, e os ERROR, CRITICAL e PANIC só acima do limite rígido. Cada descarte é
+contado por nível na mesma transação que o apaga, e os contadores chegam ao central (ADR-0010), por isso a perda nunca
+é silenciosa. A alternativa óbvia, \emph{backpressure}, poria a aplicação à espera do monitor. Uma fila FIFO sem
+severidade perderia os ERROR que explicam o incidente, e um limite em número de registos não protege o disco, porque
+um registo pode ter de 300~bytes a mais de 100~KB.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      act/.style={draw=iscte, fill=fundotab, rounded corners=4pt, font=\scriptsize, minimum height=6mm,
+                   inner sep=3pt, align=center},
+      g/.style={font=\scriptsize, inner sep=1pt},
+      seta/.style={-{Stealth[length=2mm]}, thick, iscte}]
+    \node[actstart] (i) {};
+    \node[act, right=4mm of i] (m) {medir o tamanho\\(páginas em uso)};
+    \node[bpmngw, right=5mm of m] (d1) {};
+    \node[act, right=13mm of d1] (a) {entregues\\(não é perda)};
+    \node[act, right=3mm of a] (b) {INFO};
+    \node[act, right=3mm of b] (c) {WARN};
+    \node[act, right=3mm of c] (e) {estatísticas\\pendentes};
+    \node[bpmngw, below=8mm of e] (d2) {};
+    \node[act, left=15mm of d2] (q) {quarentena};
+    \node[act, left=3mm of q] (f) {ERROR};
+    \node[act, left=3mm of f] (cr) {CRITICAL};
+    \node[act, left=3mm of cr] (pa) {PANIC};
+    \node[act, left=4mm of pa, fill=white] (ev) {registar um\\evento CRITICAL};
+    \node[actend, below=5mm of d1] (f1) {};
+    \node[actend, right=9mm of d2] (f2) {};
+    \node[actend, below=4mm of ev] (f3) {};
+    \draw[seta] (i) -- (m);
+    \draw[seta] (m) -- (d1);
+    \draw[seta] (d1) -- node[g, above] {[$>$ suave]} (a);
+    \draw[seta] (d1) -- node[g, right] {[$\le$ suave]} (f1);
+    \foreach \x/\y in {a/b, b/c, c/e, e/d2, q/f, f/cr, cr/pa, pa/ev, ev/f3} \draw[seta] (\x) -- (\y);
+    \draw[seta] (d2) -- node[g, above] {[$>$ rígido]} (q);
+    \draw[seta] (d2) -- node[g, above] {[$\le$]} (f2);
+  \end{tikzpicture}
+  \caption{ADR-0009 em diagrama de atividade UML: ordem de descarte do \emph{buffer}. Cada ação apaga os registos
+mais antigos dessa categoria até o tamanho voltar a 90\,\% do limite, e para aí; ERROR, CRITICAL e PANIC só se
+descartam acima do limite rígido.}
+  \label{fig:d19}
+\end{figure}
+
+\paragraph{Retoma sem reinício (ADR-0011).}
+O agente pausa a entrega perante respostas que não se resolvem a repetir: chave inválida ou revogada, permissão
+negada, contrato violado. Em pausa, envia a cada 5~minutos uma \emph{probe} com um só registo; se o central a aceitar,
+a entrega retoma no mesmo ciclo. O \texttt{SIGHUP} relê a chave e antecipa a \emph{probe}. Repetir com o
+\emph{backoff} normal seria mais simples, mas poria 1\,000 \emph{hosts} revogados a enviar lotes de 100 a cada poucos
+segundos; a \emph{probe} custa 12 pedidos de um registo por hora a cada \emph{host} em pausa.
+
+\paragraph{Deteção de mortes das aplicações (ADR-0024).}
+Uma aplicação só pode reportar as falhas que consegue tratar. As outras (um \emph{panic} numa \emph{goroutine} sem
+\texttt{recover}, um \texttt{fatal error} do \emph{runtime}, \texttt{os.Exit}, \texttt{SIGKILL}, o OOM
+\emph{killer}) detetam-se no agente, que está no mesmo \emph{host}, em duas camadas. Primeiro, o SDK manda o
+\emph{crash output} do \emph{runtime} (\texttt{debug.SetCrashOutput}: o \emph{panic} e o \emph{stack trace}) para um
+ficheiro indicado pelo \texttt{Register}, e o agente reporta-o como PANIC \texttt{app\_crash} (\emph{Exception
+Detection}). Segundo, cada instância tem um \emph{lease}, renovado a cada 10~s (\emph{Heartbeat}); o agente verifica
+também o PID em \texttt{/proc}, só no mesmo \emph{namespace} de PIDs e com o momento de arranque contra a
+reutilização do PID. Um processo desaparecido, ou três \emph{leases} sem renovação, dá um CRITICAL
+\texttt{app\_lost}. Os eventos são logs normais, por isso os alertas de nível já reagem sem mudar o central.
+O \texttt{Close} é a saída limpa e não gera eventos. Um \emph{heartbeat} da aplicação para o central seria mais
+simples, mas confundiria a morte da aplicação com uma partição da rede. A deteção demora até 15~s com o PID visível e
+até 45~s sem ele, entre contentores. Uma aplicação pendurada continua a renovar o \emph{lease}; é uma lacuna
+assumida.
+
+\paragraph{O agente parado.}
+Com o agente parado ou a reiniciar, o SDK guarda os registos numa fila limitada em memória e entrega-os pela ordem
+quando ele volta; com a fila cheia, descarta primeiro o menos grave, como o \emph{buffer}. É o \emph{trade-off} da
+API local (ADR-0026): um registo feito com o agente parado perde-se se a aplicação morrer antes de ele voltar. O
+agente reinicia em segundos, e as perdas são contadas e reportadas no \texttt{Close}.
+
+\subsection{Manutenção}
+\label{sec:g-manutencao}
+
+\paragraph{Contratos explícitos (ADR-0003, ADR-0026).}
+O agente e o central só se conhecem pelo \texttt{.proto} da ingestão, e o SDK e o agente pelo da API local
+(secção~\ref{sec:contratos}). A reação a cada erro depende de um código e de um motivo do contrato, verificados pelo
+compilador e pelo \texttt{buf}, e não do texto de uma mensagem que alguém pode mudar sem que nenhum teste falhe. O
+SDK não conhece o \emph{buffer}: as regras de um registo existem num só sítio, o agente. O custo é um
+repositório a mais, um passo de geração de código e versões a coordenar entre repositórios. O gRPC foi escolhido pelo
+contrato verificado pelo compilador, e não pelo desempenho: a 33 pedidos/s, qualquer protocolo chegava.
+
+\paragraph{Métricas de alerta como \emph{plug-ins} (ADR-0008).}
+Cada métrica de alerta é uma estratégia, no sentido do padrão Strategy~\cite{gamma1994} (interface \texttt{Metric}),
+num ficheiro próprio, obtida pelo nome num registo (Figura~\ref{fig:d13}). O serviço valida, compara e formata pela interface; o formulário gera a lista e a
+ajuda do registo; cada métrica traz a sua consulta, uma constante \emph{set-based}, sem SQL montado em execução. O
+avaliador fica fechado a alterações e aberto a métricas novas: uma métrica nova é um ficheiro e uma migração
+(\cen{MO1}). O \texttt{CHECK} da base de dados fica como defesa em profundidade, e um teste compara-o com o registo.
+O \emph{trade-off} é a estratégia conhecer o SQL do seu valor, fora da camada de repositórios: junta-se o que muda
+junto, e o lint impede o pacote \texttt{alertmetric} de depender do resto. A avaliação faz uma consulta por métrica
+(seis) a cada 15~s, custo desprezável face à ingestão.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      cls/.style={draw=iscte, fill=fundotab, rectangle split, rectangle split parts=2,
+                  font=\scriptsize\ttfamily, align=left, inner sep=3pt},
+      cliente/.style={draw=iscte, fill=white, font=\scriptsize\ttfamily, minimum height=6mm},
+      usa/.style={umldep},
+      impl/.style={-{Triangle[open, length=2.5mm, width=2.5mm]}, thick, dashed, iscte}]
+    \node[cls] (metric) {\textbf{«interface» Metric}
+      \nodepart{second} Name(), Help()\\ValidThreshold(t)\\Breached(cond, v, t)\\Format(v), FormatThreshold(cond, t)\\Query() (sql, args)};
+    \node[cls, below left=9mm and 0mm of metric] (machine) {machineMetric\nodepart{second}cpu, ram, disk};
+    \node[cls, below=9mm of metric] (errors) {errorRate, errorLevel\nodepart{second}erros por minuto; nível $\ge$};
+    \node[cls, below right=9mm and 0mm of metric] (offline) {hostOffline\nodepart{second}minutos sem contacto};
+    \node[cls, right=2mm of offline, fill=white] (buffer) {bufferQuarantined\nodepart{second}quarentena (MO1)};
+    \draw[impl] (machine.north) -- (metric.south west);
+    \draw[impl] (errors.north) -- (metric.south);
+    \draw[impl] (offline.north) -- (metric.south east);
+    \draw[impl] (buffer.north) -- (metric.east);
+    \node[cls, left=13mm of metric] (reg) {registry\nodepart{second}Lookup(name) Metric\\All() []Metric\\Names() []string};
+    \draw[usa] (reg) -- node[above, font=\scriptsize\rmfamily] {«create»} (metric);
+    \node[cliente, above=7mm of reg.north west, anchor=south west] (svc) {AlertsService};
+    \node[cliente, right=3mm of svc] (repo) {AlertsRepository};
+    \node[cliente, right=3mm of repo] (form) {«template» alerts};
+    \draw[usa] (svc) -- (reg);
+    \draw[usa] (repo) -- (reg);
+    \draw[usa] (form) -- (reg);
+  \end{tikzpicture}
+  \caption{ADR-0008 em diagrama de classes UML: as métricas de alerta como estratégias (realização a tracejado com
+triângulo), obtidas pelo nome a partir de um registo; seta a tracejado aberta = dependência («use»). A branco, a métrica que mede \cen{MO1}: juntá-la não exige tocar no resto do diagrama.}
+  \label{fig:d13}
+\end{figure}
+
+\paragraph{Uma fonte por repositório (ADR-0015).}
+Os cinco níveis de log, as regras de validação e o endereço do central têm uma definição por repositório. As cópias
+que não se podem eliminar (o \texttt{CHECK} do SQL, o tipo do \emph{protobuf}, o SQL das métricas de erro) ficam
+cobertas por testes de consistência, que falham quando divergem (\cen{MO2}). Um módulo partilhado entre repositórios
+evitaria as cópias, mas criaria uma dependência entre repositórios que mudam a ritmos diferentes.
+
+\paragraph{Acoplamento fraco e verificado.}
+Todas estas decisões trocam uma forma de acoplamento forte e implícita por uma mais fraca, com dono e verificada
+pelo compilador ou por um teste. Na linguagem da conascência, é passar de conascência de significado, de valores ou
+de algoritmo para conascência de nome e de tipo (Tabela~\ref{tab:conascencia}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Conascência evitada e conascência usada nas fronteiras que mais mudam}
+  \label{tab:conascencia}
+  \begin{tabularx}{\linewidth}{L{0.2\linewidth}YYl}
+    \toprule
+    Fronteira & Forma evitada (forte, implícita) & Forma usada (fraca, verificada) & ADR \\
+    \midrule
+    Porque é que o central recusou um registo & de significado: frases fixas nas mensagens de erro & de nome e de tipo: \texttt{RejectionReason} no \texttt{.proto}, verificado pelo compilador e pelo \texttt{buf} & 0003 \\
+    Níveis de log & de valores: a mesma lista repetida em cada camada & uma definição por repositório, com testes de consistência entre as cópias inevitáveis & 0015 \\
+    Uma métrica de alerta nova & de algoritmo e de valores, espalhada pelo serviço, pelo repositório e pelo formulário & num só \emph{plug-in}, ligado ao avaliador só pelo nome & 0008 \\
+    SDK e agente & de nome, de tipo e de algoritmo: cada SDK a escrever no esquema do \emph{buffer} e a repetir as suas regras & de nome e de tipo num contrato versionado (\texttt{agent.proto}); o comportamento, pela bateria de conformidade & 0026 \\
+    Regras de um registo & de algoritmo: os limites copiados em cada SDK & num só sítio, o agente, que responde na hora com a razão & 0025 \\
+    Liderança e \texttt{RetryInfo} & dinâmica, de execução e de tempo & encapsulada (\emph{advisory lock}; o agente espera o maior dos dois atrasos) & 0007, 0006 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Camadas e apresentação.}
+As camadas do central são regras do \texttt{depguard} (Tabela~\ref{tab:modulos-final}), e a interface é feita de
+\emph{templates} no servidor (MVC). Uma alteração só de apresentação fica em \texttt{frontend/}, sem tocar em
+\texttt{services} nem em \texttt{repositories} (\cen{MO3}). Uma SPA daria mais liberdade à interface, à custa de um
+passo de \emph{build} e de uma API JSON completa para páginas que só leem dados.
+
+\subsection{Testabilidade}
+\label{sec:g-teste}
+
+Cada \emph{handler} declara a interface mínima de que precisa, e os serviços satisfazem-na sem mudar (ADR-0014). Os
+testes usam \emph{fakes} escritos à mão e desenham as páginas reais, sem base de dados (\cen{TE2}). O fuso horário é
+configuração validada no arranque, e o relógio é injetado onde o tempo decide alguma coisa, no central, no agente e no
+SDK, por isso a lógica temporal testa-se sem esperar (\cen{TE3}). \emph{Mocks} gerados seriam mais uma ferramenta e
+prenderiam os testes à ordem das chamadas.
+
+A arquitetura define as unidades de cada nível de teste (Tabela~\ref{tab:niveis-teste}). O que só existe com os
+componentes juntos testa-se com eles juntos. Um teste ponta a ponta corre o sistema real em Docker Compose
+(PostgreSQL, central, nginx com TLS, agente e uma aplicação com o SDK), provoca as falhas e compara os dois lados registo a registo (ADR-0012). A bateria de conformidade conduz um SDK contra um agente real (secção~\ref{sec:g-interop}).
+Ambos correm todas as noites, porque dependem do \texttt{main} de vários repositórios e demoram minutos.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Cenários de qualidade por nível de teste}
+  \label{tab:niveis-teste}
+  \begin{tabularx}{\linewidth}{L{0.2\linewidth}L{0.3\linewidth}Y}
+    \toprule
+    Nível & O que exercita & Cenários \\
+    \midrule
+    Unitário & uma unidade da vista de módulos, com \emph{fakes} das interfaces (ADR-0014) & \cen{TE2}, \cen{TE3}, \cen{MO1}, \cen{MO2}, \cen{AV3}, \cen{AV4}, \cen{MN2} \\
+    Integração & as interfaces entre elementos: os repositórios num PostgreSQL real, os contratos (\texttt{buf}), a API do agente num \emph{socket} real, o SDK contra um agente falso que segue o contrato & \cen{AV2}, \cen{SC3} (liderança), \cen{SE1}, \cen{SE3}, \cen{MO2} \\
+    Aceitação de QA: carga & o sistema inteiro sob carga, com os limites de recursos (k6) & \cen{SC1}--\cen{SC5}, \cen{IO1} \\
+    Aceitação de QA: ponta a ponta & remote, SDK, nginx com TLS e central reais em Compose & \cen{AV1}, \cen{AV5}, \cen{MN1}, \cen{SE1} \\
+    Aceitação de QA: conformidade & cada SDK, pelo seu \emph{driver}, contra um remote real & \cen{IO2}, \cen{AV5} \\
+    Inspeção & \emph{checklist}, regras estáticas, experiência controlada & \cen{SE2} (ASVS), \cen{MO3}, camadas (\texttt{depguard}) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Monitorabilidade}
+\label{sec:g-monit}
+
+\paragraph{Métricas e logs (ADR-0004).}
+O central expõe métricas Prometheus num \emph{listener} próprio, fora do \emph{proxy} público e da sessão
+(Tabela~\ref{tab:metricas-d4}), e escreve logs em JSON, com o identificador do pedido nos pedidos HTTP e o
+\emph{host} e o código gRPC nas falhas de ingestão. Nenhuma métrica tem o \emph{host} como \emph{label}: seriam 1\,000
+séries por métrica, e o detalhe por \emph{host} fica nos logs. Um perfil Compose junta Prometheus e Grafana.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Métricas do central e cenários que servem}
+  \label{tab:metricas-d4}
+  \begin{tabularx}{\linewidth}{L{0.42\linewidth}Yl}
+    \toprule
+    Métrica & O que mede & Cenários \\
+    \midrule
+    \texttt{ingest\_request\_duration\_seconds} & latência da ingestão, por método e código gRPC & \cen{SC1}, \cen{SC2}, \cen{SC5} \\
+    \texttt{ingest\_records\_total} & registos novos, duplicados e rejeitados & \cen{AV1} \\
+    \texttt{ingest\_lag\_seconds} & atraso entre a recolha no \emph{host} e a gravação & \cen{SC1}, \cen{SC5} \\
+    \texttt{http\_request\_duration\_seconds} & latência do \emph{dashboard}, por rota & \cen{SC2}, \cen{SC4} \\
+    \texttt{job\_duration\_seconds}, \texttt{job\_failures\_total}, \texttt{job\_last\_success\_\ldots} & duração e saúde dos \emph{jobs} de fundo & \cen{AV2}, \cen{MN2} \\
+    \texttt{email\_outbox\_pending}, \texttt{go\_sql\_*}, \texttt{process\_*} & \emph{backlog} de notificações, \emph{pool} de ligações, CPU e memória & \cen{SC1}, \cen{SC2} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{O estado de cada \emph{host} e do próprio central (ADR-0010).}
+O agente sabe o que tem pendente, em quarentena e descartado. Esse estado viaja no pedido de estatísticas, que já é o
+sinal periódico do \emph{host}, sem chamada nem autenticação a mais, e o central guarda a fotografia mais recente. Nenhuma
+perda é silenciosa: a quarentena pode gerar um alerta (\texttt{buffer\_quarantined}). Do lado do central,
+cada iteração de um \emph{job} é um batimento, e um \emph{job} liderado sem batimento há mais de dois intervalos torna
+a instância não pronta (Tabela~\ref{tab:health}); \emph{liveness} e \emph{readiness} separados distinguem reiniciar
+um processo de o retirar do tráfego. O nginx de código aberto não consulta o \texttt{/health/ready}; serve o Compose e
+qualquer orquestrador.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{ADR-0010: os pontos de saúde do central}
+  \label{tab:health}
+  \begin{tabularx}{\textwidth}{lXX}
+    \toprule
+    Ponto & Responde 200 quando & Para quem \\
+    \midrule
+    \texttt{/health/live} & o processo responde (sem dependências) & reiniciar um processo bloqueado \\
+    \texttt{/health/ready} & a base de dados responde e cada \emph{job} liderado bateu há $\le$ 2 intervalos;
+      senão 503, com os \emph{jobs} atrasados & retirar a instância do tráfego; Compose \\
+    \texttt{/health} & igual a \texttt{/health/ready} & verificações genéricas \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Segurança}
+\label{sec:g-seg}
+
+A segurança avalia-se por uma \emph{checklist} externa, os 70 requisitos de nível 1 do OWASP ASVS
+5.0.0~\cite{owaspasvs5}, um a um e com evidência (ADR-0016). A Tabela~\ref{tab:vista-seg} junta, por fronteira de
+confiança, os controlos que daí resultam.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Vista de segurança: fronteiras de confiança e os seus controlos}
+  \label{tab:vista-seg}
+  \begin{tabularx}{\linewidth}{cL{0.27\linewidth}YL{0.14\linewidth}}
+    \toprule
+    & Fronteira & Controlo (tática) & Decisão \\
+    \midrule
+    1 & aplicação $\leftrightarrow$ agente & \emph{socket} Unix local (0660, utilizador ou grupo do agente); mensagens $\le$ 256~KiB; o SDK não guarda segredos nem vê o \emph{buffer} (0600) & ADR-0026 \\
+    2--3 & remote $\rightarrow$ central (rede não confiável) & chave de 256 bits por \emph{host}, guardada só como \emph{digest} HMAC; revogação imediata; TLS num terminador à frente do central (no E2E, o nginx; o Compose do central só publica em \emph{loopback}) & ADR-0023, ADR-0012 \\
+    3 & \emph{browser} $\rightarrow$ central & sessão no servidor (\texttt{\_\_Host-session}), CSRF, CSP, \texttt{frame-ancestors}, limites de \emph{login} partilhados & ADR-0016, ADR-0007 \\
+    4 & central $\rightarrow$ \emph{endpoints} dos \emph{hosts} & guarda SSRF no \texttt{Dialer} (sem \emph{loopback}, \emph{link-local} nem metadados) & ADR-0016 \\
+    5 & a base de dados & sem chaves utilizáveis; o segredo do HMAC fica fora dela; portas só em \emph{loopback} & ADR-0023 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Chaves dos \emph{hosts} (ADR-0023).}
+Cada \emph{host} tem uma chave de 256 bits, gerada no central e mostrada uma só vez. A base de dados guarda só um
+\emph{digest} HMAC, cujo segredo fica fora dela, por isso uma cópia da base de dados não dá chaves utilizáveis.
+Regenerar a chave revoga a anterior de imediato. mTLS daria uma identidade mais forte, mas exigiria uma autoridade de
+certificação e o ciclo de vida dos certificados em cada \emph{host}, além do que o modelo de ameaças pede.
+
+\paragraph{\emph{Browser} e \emph{probes} (ADR-0016).}
+O \emph{dashboard} usa sessões no servidor, com o \emph{cookie} \texttt{\_\_Host-} e proteção CSRF, e envia uma CSP
+que só aceita \emph{scripts} da própria origem e nenhum \emph{inline}, com \texttt{frame-ancestors} contra
+\emph{clickjacking}. O Tailwind é servido pelo próprio central, verificado contra a integridade do pacote npm. Os
+estilos \emph{inline} ficam permitidos, porque o Tailwind gera CSS no \emph{browser}: HTML injetado pode mudar estilos,
+mas não executar código. As \emph{probes} de saúde passam por uma guarda no momento da ligação, sobre o endereço já
+resolvido, que recusa \emph{loopback}, \emph{link-local}, metadados de \emph{cloud} e \emph{multicast} e aceita redes
+privadas, onde os \emph{hosts} normalmente estão. Validar só o URL deixaria passar um nome que resolve para
+\emph{loopback}. Três requisitos do ASVS falham com risco aceite (bloqueio temporário do \emph{login}, mudança de
+palavra-passe só pela implantação, sem comparação com palavras-passe comuns): há uma só conta, e o gatilho é haver
+mais.
+
+\subsection{Interoperabilidade}
+\label{sec:g-interop}
+
+Os dois contratos são independentes da linguagem: a sintaxe está no \texttt{.proto}, e o comportamento
+(autenticação, deduplicação, reação a cada código) nos seus comentários. Para a API local, isso não chega, porque o
+comportamento de um SDK (registo, \emph{lease}, fila, \texttt{Close}) também faz parte do contrato. Por isso há uma
+bateria de conformidade independente da linguagem: 13 regras, cada uma contra um agente real e novo, com o SDK
+conduzido por um pequeno \emph{driver} que recebe comandos em JSON. Um SDK noutra linguagem implementa o contrato e o
+\emph{driver}, e prova-se com a bateria, sem ler o código do agente (\cen{IO2}). A ingestão tem o mesmo tipo de prova: o
+gerador de carga é um segundo cliente, em JavaScript, escrito só a partir do \texttt{.proto} (\cen{IO1}).
