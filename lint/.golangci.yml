@@ -2,7 +2,7 @@
 #
 # Usada pelo workflow reutilizável (.github/workflows/go-ci.yml) e localmente
 # por scripts/ci-local.sh. Cada métrica está ligada a um atributo de qualidade
-# (ver docs/PLANO_MELHORIAS.md §4.1, abordagem GQM).
+# (relatório, secção de métricas, abordagem GQM).
 #
 # Versão fixada: golangci-lint v2.15.0 (ver actions/setup-go e scripts/ci-local.sh).
 version: "2"
@@ -50,7 +50,7 @@ linters:
 
     # ------------------------------------------------------------------
     # Regras de camadas de TODO o sistema: especificação executável da
-    # module view (docs/PLANO_MELHORIAS.md §5.1). Cada regra está limitada
+    # module view (relatório, vista de módulos). Cada regra está limitada
     # aos ficheiros de um pacote e proíbe imports de pacotes concretos do
     # mesmo módulo; por isso as regras do central nunca disparam no remote.
     # ------------------------------------------------------------------

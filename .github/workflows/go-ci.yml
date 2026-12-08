@@ -7,9 +7,9 @@
 #       with: { integration-packages: ./internal/integration }
 #       secrets: inherit
 #
-# Fases (docs/PLANO_MELHORIAS.md §4): higiene -> lint -> testes unitários ->
+# Fases (relatório, secção do pipeline de CI): higiene -> lint -> testes unitários ->
 # testes de integração -> vulnerabilidades -> SonarQube Cloud.
-# Com lint-blocking=false (fase de baseline) o lint reporta mas não bloqueia.
+# Com lint-blocking=false o lint reporta mas não bloqueia.
 name: go-ci
 
 on:
@@ -20,7 +20,7 @@ on:
         type: string
         default: ""
       lint-blocking:
-        description: "true = issues novas do lint falham o pipeline; false = só reporta (baseline)."
+        description: "true = issues novas do lint falham o pipeline; false = só reporta."
         type: boolean
         default: false
       sonar:
