@@ -2,11 +2,12 @@
 
 * **Estado:** Aceite
 * **Data:** 2026-11-18
+* **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Modifiability (manutenção do conhecimento arquitetural)
 * **Cenários relacionados:** — (transversal)
 
 ## Contexto
-O Monitor é um sistema distribuído, com vários repositórios e duas pessoas a trabalhar nele. As decisões que mais
+O Monitor é um sistema distribuído, com vários repositórios e várias pessoas a trabalhar nele. As decisões que mais
 pesam (onde ficam os dados, como se entrega sem perder nem duplicar, como se autentica um *host*, que estilo tem
 cada componente) não se leem no código: o código mostra o *quê*, não o *porquê* nem as alternativas que ficaram de
 fora. Os slides de ADS lembram que *"every software system has a software architecture (not necessarily known to
@@ -54,8 +55,8 @@ secção de verificação com o cenário, o teste ou a medição que o prova.
 * **2026-11-19, correção:** a regra de imutabilidade passou a distinguir correções (permitidas e registadas nesta
   secção) de mudanças de decisão (ADR novo). Motivo: o ADR-0002 tinha sido esclarecido depois de aceite sem que a
   regra o previsse; a prática da indústria faz esta distinção.
-* **2026-11-19, correção:** a revisão cruzada passou de "obrigatória" a "sempre que possível". Com uma equipa de
-  duas pessoas, uma revisão obrigatória bloquearia o trabalho sempre que uma delas não estivesse disponível; a
+* **2026-11-19, correção:** a revisão cruzada passou de "obrigatória" a "sempre que possível". Uma revisão
+  obrigatória bloquearia o trabalho sempre que o revisor não estivesse disponível; a
   proteção do `main` exige CI verde mas 0 aprovações. A decisão deste ADR não muda.
 * **2026-11-22, correção:** as figuras do relatório usam UML (implantação, classes, sequência, atividade) e o
   processo de desenvolvimento BPMN, as notações habituais pedidas no enunciado. A alternativa rejeitada continua a

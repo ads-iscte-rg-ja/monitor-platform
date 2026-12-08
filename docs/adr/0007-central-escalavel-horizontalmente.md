@@ -90,3 +90,8 @@ atacante bloquearia o login a todos os utilizadores.
   saltam a execução sem liderança.
 * Carga (SC3): o mesmo teste com 1, 2 e 3 instâncias, com débito ≥ 1,8× e ≥ 2,5×, uma única instância a
   executar cada *job* em cada ciclo, e troca de líder em ≤ 30 s depois de matar o líder.
+
+**Resultado (relatório, capítulo 6):** a coordenação cumpre-se: cada *job* teve um só líder, e depois de um
+`SIGKILL` ao líder outra instância liderava os quatro *jobs* em 12 s. O débito não: 1,01× com 2 instâncias e
+1,03–1,04× com 3, com cada instância a ≤ 11 % de CPU. O limite é a escrita no PostgreSQL, o *trade-off* do
+ADR-0018, com o gatilho E9. SC3 cumpre-se em parte; as várias instâncias valem pela disponibilidade.

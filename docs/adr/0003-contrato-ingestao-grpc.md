@@ -85,3 +85,6 @@ para qualquer protocolo.
   tentar mais tarde, pausar) contra um servidor gRPC em memória (`bufconn`).
 * **SE1:** chave inválida → `UNAUTHENTICATED` e nada persistido (teste no central).
 * **IO1:** o gerador de carga k6 é um segundo cliente, em JavaScript, escrito só a partir do `.proto`.
+
+**Resultado (relatório, capítulo 6):** IO1 cumprido. O cliente k6 confirmou os 441.000 registos de SC2 e os
+73.229 de uma fase de SC4, todos gravados e sem duplicados.

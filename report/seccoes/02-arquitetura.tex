@@ -81,8 +81,8 @@ atributos, segundo os estilos e os critérios de decisão de~\cite{richards2020}
 \paragraph{Porque não microserviços.}
 Gravar um registo, gravar o recibo que impede o duplicado e avaliar os alertas sobre esses dados partilham uma
 transação. Uma fronteira de serviço a meio dessa transação obrigaria a transações distribuídas, sinal de que a
-fronteira estaria no sítio errado. Cada fronteira de rede nova traz também as suas falhas parciais, e uma equipa de
-duas pessoas não sustenta a operação de vários serviços. O passo seguinte, se for preciso, é o estilo
+fronteira estaria no sítio errado. Cada fronteira de rede nova traz também as suas falhas parciais, e operar vários
+serviços (\emph{deploys}, observabilidade e falhas de cada um) é um custo que nenhum cenário pede. O passo seguinte, se for preciso, é o estilo
 \emph{service-based}: \texttt{ingest}, \texttt{web} e \texttt{worker} separados sobre a mesma base de dados, com o
 gatilho de a ingestão e o \emph{dashboard} competirem pelo CPU (E3, capítulo~\ref{sec:evolucao}). Um
 \emph{broker} de mensagens (E1) também fica para depois: os recibos já dão entrega sem duplicados, e o
@@ -109,6 +109,7 @@ são estruturados, mas não se correlacionam entre o agente e o central; é uma 
     A rede é segura & chave por \emph{host} com HMAC, TLS no \emph{ingress}, guarda SSRF & ADR-0023, ADR-0016 \\
     A topologia não muda & instâncias sem estado atrás do nginx; liderança por \emph{job} & ADR-0007 \\
     Há um só administrador & o estado do \emph{buffer} de cada \emph{host} chega ao central; \texttt{/health/ready} & ADR-0010 \\
+    O transporte não tem custo & uma ligação gRPC persistente por agente (sem um \emph{handshake} TLS por pedido); lotes em vez de um pedido por registo; Protocol Buffers & ADR-0003, ADR-0005 \\
     A rede é homogénea & contratos \texttt{.proto} independentes da linguagem, para agentes (\cen{IO1}) e SDKs (\cen{IO2}) & ADR-0003, ADR-0026 \\
     \bottomrule
   \end{tabularx}

@@ -32,7 +32,8 @@ Forças em jogo:
 * a aplicação **não pode ficar mais lenta nem passar a falhar** por causa do Monitor (ADR-0021);
 * a deteção tem de funcionar **com o remote parado** (a morte é detetada quando ele volta) e **com o central em
   baixo** (o evento espera no *buffer*, AV1);
-* o contrato só aceita mudanças aditivas (ADR-0003), e a entrega de 9/12 desaconselha mexer no central;
+* o contrato só aceita mudanças aditivas (ADR-0003), e o central já sabe alertar sobre logs: um evento que chegue
+  como log normal não obriga a mexer nele;
 * o Go 1.23+ tem `runtime/debug.SetCrashOutput`, que manda o *output* de um crash fatal (*panic* não recuperado e
   `fatal error`) também para um ficheiro escolhido pelo processo. Os repositórios usam Go 1.25.
 

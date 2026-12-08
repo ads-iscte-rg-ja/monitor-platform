@@ -62,3 +62,7 @@ refutou o risco que a justificava: com 1 % dos hosts em rajada de 200 logs/s, os
   não chega a autenticar; a configuração rejeita um limite maior ou igual ao *pool*.
 * Carga: SC2 com p95 do *dashboard* < 1 s durante a recuperação, *backlog* absorvido
   em ≤ 15 min, 0 perdas e 0 duplicados; SC1 e SC5 continuam cumpridos.
+
+**Resultado (relatório, capítulo 6, três execuções):** SC2 cumprido. O *backlog* foi absorvido em 42–44 s e o
+*dashboard* respondeu com p95 de 44–168 ms, com 0 perdas e 0 duplicados; cerca de 25 % das tentativas foram
+recusas do controlo de admissão, repetidas depois do atraso. SC5: atraso p95 dos *hosts* fora da rajada de 5 ms.

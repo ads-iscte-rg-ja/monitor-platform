@@ -9,7 +9,8 @@
 #
 # Fases (relatório, secção do pipeline de CI): higiene -> lint -> testes unitários ->
 # testes de integração -> vulnerabilidades -> SonarQube Cloud.
-# Com lint-blocking=false o lint reporta mas não bloqueia.
+# Com lint-blocking=true (o valor de todos os repositórios), as issues novas do lint e o quality gate
+# do SonarQube Cloud fazem falhar o PR; com false, só reportam.
 name: go-ci
 
 on:
@@ -22,7 +23,7 @@ on:
       lint-blocking:
         description: "true = issues novas do lint falham o pipeline; false = só reporta."
         type: boolean
-        default: false
+        default: true
       sonar:
         description: "Envia análise ao SonarQube Cloud (requer sonar-project.properties e o secret SONAR_TOKEN)."
         type: boolean

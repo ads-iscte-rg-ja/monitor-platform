@@ -55,7 +55,7 @@ pouco (\cen{SC3}: menos de 2\,\%), e nenhum veredicto mudou entre execuções.
 
 \paragraph{A equipa mediu o seu próprio trabalho.}
 Para o compensar, os critérios de decisão foram escritos antes de medir sempre que possível (ADR-0017), os
-resultados negativos estão no relatório (\cen{SC3}, \cen{TE1}, \cen{IO2}), e os dados e os \emph{scripts} estão no
+resultados negativos estão no relatório (\cen{SC3}, \cen{IO2}), e os dados e os \emph{scripts} estão no
 repositório. A bateria de conformidade e o agente de carga em JavaScript também foram escritos por quem escreveu os
 contratos.
 
@@ -110,7 +110,7 @@ seu ADR.
     \toprule
     Proposta & Decisão & Razão \\
     \midrule
-    Reescrever em microserviços & rejeitada & Transação partilhada entre registo, recibo e alertas; operação incomportável para duas pessoas; mais fronteiras de rede (secção~\ref{sec:estilo}) \\
+    Reescrever em microserviços & rejeitada & Transação partilhada entre registo, recibo e alertas; um custo de operação que nenhum cenário pede; mais fronteiras de rede (secção~\ref{sec:estilo}) \\
     \emph{Broker} (Kafka, RabbitMQ) já & adiada (E1) & Os recibos já dão \emph{at-least-once} sem duplicados; o \emph{broker} acrescenta latência, indireção e um ponto de falha \\
     Particionar a telemetria & adiada (E10) & As consultas do \emph{dashboard} não filtram por tempo, e nenhuma condição do ADR-0017 se verifica (secção~\ref{sec:sc4}) \\
     Escalar a base de dados para \cen{SC3} & adiada (E9) & Folga medida de cerca de 180 vezes o regime normal (secção~\ref{sec:aval-sc3}) \\
