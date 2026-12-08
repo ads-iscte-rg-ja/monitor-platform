@@ -13,7 +13,7 @@ Cada remote autentica-se no central com uma chave própria, enviada em cada pedi
 um *log* com uma consulta podia fazer-se passar por qualquer *host*.
 
 Forças em jogo:
-* **SE1:** uma chave inválida ou revogada é recusada (401) e nada fica gravado;
+* **SE1:** uma chave inválida ou revogada é recusada (`UNAUTHENTICATED`) e nada fica gravado;
 * uma fuga da base de dados não pode revelar chaves que funcionem;
 * **cada pedido de ingestão é autenticado**: na medição nominal com 1.000 *hosts* são ≈ 69 pedidos por segundo,
   e na recuperação de SC2 muitos mais, com 2 vCPU para o central inteiro;
@@ -73,7 +73,7 @@ medição nominal, o bcrypt precisaria de ≈ 3,4 CPUs só para autenticar, mais
     exposto precisa de um terminador TLS à frente.
 
 ## Verificação
-* **SE1** (relatório, capítulo 6): chave inválida ou revogada → 401, e nada fica gravado (E2E e testes do *handler*
+* **SE1** (relatório, capítulo 6): chave inválida ou revogada → `UNAUTHENTICATED`, e nada fica gravado (E2E e testes do *handler*
   gRPC).
 * Testes de integração: as migrações do esquema preservam a autenticação e os recibos
   (`TestVersionOneUpgradePreservesKeysAndReceipts`); a verificação do segredo recusa um segredo diferente

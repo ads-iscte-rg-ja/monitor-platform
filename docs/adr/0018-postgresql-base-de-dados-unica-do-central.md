@@ -20,7 +20,7 @@ A propriedade de que a disponibilidade depende **atravessa os dois**: cada regis
 *at-least-once* sem duplicados (AV1, ADR-0020). Os contadores de erros por hora do ADR-0017 seguem a mesma
 regra, e a avaliação de alertas lê a telemetria recente ao lado das regras.
 
-Restrições: uma equipa de 2 pessoas; *deploy* em Docker Compose com imagens oficiais; nenhum serviço gerido.
+Restrições: *deploy* em Docker Compose com imagens oficiais; nenhum serviço gerido.
 
 ## Decisão
 Uma **única base de dados PostgreSQL 16**, a imagem oficial `postgres:16`, para todos os dados do central,
@@ -57,7 +57,7 @@ várias decisões pressupõem:
 ## Alternativas consideradas
 | Alternativa | Porque foi rejeitada |
 |---|---|
-| Uma base de dados de séries temporais (InfluxDB, Prometheus/VictoriaMetrics) para a telemetria, e outra relacional para o resto | Duas bases de dados: o registo e o recibo deixariam de estar na mesma transação, e a deduplicação precisaria de idempotência entre sistemas ou de uma *saga* (slide 08). Duas coisas para operar, para fazer *backup* e para testar, com 2 pessoas. A 1.000 *hosts*, o PostgreSQL cumpre SC1, SC2 e SC4 (abaixo) |
+| Uma base de dados de séries temporais (InfluxDB, Prometheus/VictoriaMetrics) para a telemetria, e outra relacional para o resto | Duas bases de dados: o registo e o recibo deixariam de estar na mesma transação, e a deduplicação precisaria de idempotência entre sistemas ou de uma *saga* (slide 08). Duas coisas para operar, para fazer *backup* e para testar. A 1.000 *hosts*, o PostgreSQL cumpre SC1, SC2 e SC4 (abaixo) |
 | ClickHouse ou outra base de dados colunar | Excelente para agregar; mas sem transações entre tabelas nem `UPDATE`s baratos, que os incidentes, a *outbox* e as sessões fazem a toda a hora. Seria sempre uma segunda base de dados |
 | TimescaleDB já (*hypertables*, *continuous aggregates*, compressão) | É PostgreSQL com uma extensão, por isso mantém tudo o que está acima. Mas troca a imagem oficial por outra, e o ADR-0017 mostrou que, a 1.000 *hosts* e 30 dias, o problema era a forma das consultas e não o volume. Fica como **E2**, o passo natural seguinte |
 | MySQL / MariaDB | Daria para os dados relacionais, mas o desenho usa capacidades que não existem ou são diferentes: `RETURNING`, *arrays* com `unnest` nas escritas em lote, índices parciais e `INCLUDE`, *triggers* de instrução com tabelas de transição, `date_bin` |

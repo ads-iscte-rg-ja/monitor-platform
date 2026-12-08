@@ -11,9 +11,8 @@ verificada.
 Cada métrica foi escolhida por \emph{Goal--Question--Metric}~\cite{basili1994}: só entra se responder a uma pergunta
 que concretiza um atributo (Tabela~\ref{tab:gqm}). As de execução são as medidas dos cenários; as de código são
 \emph{proxies} da manutenção e da testabilidade. Uma métrica com um limite objetivo para cada alteração é um
-\emph{gate}; as outras acompanham-se como tendência, como o acoplamento, que não tem um valor certo. Os \emph{gates} dos
-testes e das vulnerabilidades bloqueiam o \emph{merge}; os do lint e do SonarQube Cloud, por agora, só reportam
-(secção~\ref{sec:pipeline}).
+\emph{gate}; as outras acompanham-se como tendência, como o acoplamento, que não tem um valor certo. Os \emph{gates}
+bloqueiam o \emph{merge} (secção~\ref{sec:pipeline}).
 
 \begin{table}[htbp]
   \centering\small
@@ -62,7 +61,7 @@ probabilidade de um teste revelar uma falta, mas é lento, e mede-se numa amostr
 \subsection{Ferramentas}
 
 Três critérios pesaram em cada escolha (Tabela~\ref{tab:ferramentas}): medir o mesmo no portátil e no CI, custo de
-operação nulo para duas pessoas, e resultados exportáveis para este relatório. As versões estão fixadas no
+operação nulo, e resultados exportáveis para este relatório. As versões estão fixadas no
 \emph{pipeline}, no \emph{script} local e na diretiva \texttt{toolchain} de cada \texttt{go.mod}: uma versão nova
 de uma ferramenta pode mudar as contagens sem o código mudar.
 
@@ -113,15 +112,14 @@ todos os componentes, o que torna \emph{Restrict Dependencies} uma verificação
 \end{table}
 
 \paragraph{O que bloqueia um \emph{merge}.}
-O \texttt{main} de cada repositório só aceita \emph{pull requests}, com as verificações de higiene, testes,
-integração e vulnerabilidades verdes. O lint e o SonarQube Cloud correm em todos os PR, mas hoje só reportam: com
-\texttt{lint-blocking: false}, o lint mostra todas as \emph{issues} sem falhar o PR, e o CI não espera pelo
-\emph{quality gate} do Sonar. Com \texttt{lint-blocking: true}, o lint passa a contar só as \emph{issues} novas
-(\texttt{only-new-issues}) e a bloquear, e o CI espera pelo \emph{quality gate}. O \emph{quality gate} exige, no
-código novo, cobertura de pelo menos 80\,\%, duplicação até 3\,\% e classificação A em fiabilidade e segurança.
-Medir o código novo, e não o total, deixa a qualidade subir à medida que o código é tocado, sem um \emph{gate}
-absoluto que falharia por código que ninguém está a mudar. Ligar o \texttt{lint-blocking} é o passo que falta a
-\cen{TE1}; até lá, a regra da equipa é não juntar \emph{issues} novas nem baixar a cobertura do código novo.
+O \texttt{main} de cada repositório só aceita \emph{pull requests}, com as verificações de higiene, lint, testes,
+integração, vulnerabilidades e o \emph{quality gate} do SonarQube Cloud verdes, também para os administradores
+(\texttt{lint-blocking: true} em todos os repositórios). O lint conta só as \emph{issues} novas do PR
+(\texttt{only-new-issues}), e o CI espera pelo resultado do \emph{quality gate}, que exige, no código novo, cobertura
+de pelo menos 80\,\%, duplicação até 3\,\% e classificação A em fiabilidade e segurança. Medir o código novo, e não o
+total, deixa a qualidade subir à medida que o código é tocado, sem um \emph{gate} absoluto que falharia por código que
+ninguém está a mudar. O \texttt{monitor-api} não tem análise Sonar (só código gerado e constantes), e o
+\texttt{monitor-demo} é uma aplicação de demonstração: nos dois, bloqueiam as restantes verificações.
 
 \paragraph{\emph{Trade-off}: acoplamento à plataforma.}
 Um erro no \emph{workflow} partilhado partiria os seis repositórios de uma vez. Por isso os repositórios usam uma
@@ -141,8 +139,8 @@ alternativas rejeitadas, as consequências e a forma de verificação. Os ADR vi
 porque dizem respeito ao sistema inteiro (ADR-0002). A decisão de um ADR aceite não muda: uma decisão que muda dá um
 ADR novo, que substitui o anterior, e as correções ao texto ficam no histórico do próprio ADR.
 
-O processo é iterativo, à medida de duas pessoas (Figura~\ref{fig:processo}). Cada ciclo tem um objetivo, uma ou duas
-decisões e os cenários que as provam; o \emph{backlog} é ordenado pela \emph{utility tree}; e a revisão de cada ciclo
+O processo de gestão é um Scrum leve, sem papéis nem cerimónias formais (Figura~\ref{fig:processo}). Cada ciclo
+funciona como um \emph{sprint}: tem um objetivo, uma ou duas decisões e os cenários que as provam; o \emph{backlog} é ordenado pela \emph{utility tree}; e a revisão de cada ciclo
 é uma medição, que decide o que se segue. Uma definição de feito comum vale para todos os itens: o ADR no mesmo PR,
 as verificações do CI corridas localmente, cobertura do código novo de pelo menos 80\,\%, prova do cenário em
 \texttt{docs/metrics/}, relatório atualizado e PR com o CI verde. O trabalho organiza-se num quadro do GitHub

@@ -33,7 +33,7 @@ O sistema está escrito em Go e dividido em sete repositórios públicos, na org
 \subsection{Objetivos}
 
 Os objetivos de negócio (Tabela~\ref{tab:objetivos}) são a origem de todos os requisitos de arquitetura. O projeto
-foi proposto pela equipa, de duas pessoas, sem enunciado, e por isso os números dos cenários são propostas
+foi proposto pela equipa, sem enunciado, e por isso os números dos cenários são propostas
 justificadas, quase sempre por estimativas \emph{back-of-the-envelope} (secção~\ref{sec:estimativas}).
 
 \begin{table}[htbp]
@@ -47,7 +47,7 @@ justificadas, quase sempre por estimativas \emph{back-of-the-envelope} (secção
     G1 & Nenhuma telemetria se perde, mesmo com o central em baixo & Um monitor que perde dados durante um incidente falha precisamente quando é preciso \\
     G2 & O operador sabe depressa quando um \emph{host} ou uma aplicação tem problemas & É a razão de existir do produto \\
     G3 & Crescer de dezenas para milhares de \emph{hosts} sem reescrever o sistema & Prioridade definida pela equipa \\
-    G4 & Manter e evoluir com custo controlado & Equipa de duas pessoas; o sistema continua a evoluir \\
+    G4 & Manter e evoluir com custo controlado & O sistema continua a evoluir, e cada mudança tem de custar pouco \\
     G5 & Seguro por omissão & Repositórios públicos e API de ingestão exposta na rede \\
     G6 & Integrar uma aplicação nova custa pouco, em qualquer linguagem & SDK mínimo, sem credenciais, sobre um contrato publicado \\
     \bottomrule

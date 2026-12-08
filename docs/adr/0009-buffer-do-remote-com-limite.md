@@ -99,3 +99,7 @@ Forças: o host está primeiro (o monitor não o pode prejudicar); os ERROR são
   PANIC, e o evento CRITICAL fica no *buffer*.
 * Ordem da fase suave: entregues → INFO → WARN → estatísticas; pendentes ERROR+ e quarentena intocados.
 * Configuração: valores por omissão, intervalos válidos e `BUFFER_HARD_MAX_MB` < `BUFFER_MAX_MB` rejeitado.
+
+**Resultado (relatório, capítulo 6):** AV4 cumprido. Em 12 ciclos de rajada, o tamanho depois de cada
+verificação ficou em 0,88 MiB no máximo (limite de 1 MiB); 0 de 240 ERROR e 0 de 600 WARN perdidos; 11.500 INFO
+descartados, os mais antigos, todos contados.

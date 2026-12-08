@@ -19,7 +19,7 @@ Os critérios de decisão do slide 08, aplicados ao Monitor:
 | Domínio | Telemetria com picos imprevisíveis (logs), recolhida em muitos *hosts*; um *dashboard* de leitura e alertas por email |
 | Características arquiteturais | Escalabilidade (1.000 *hosts*), disponibilidade (não perder nada com o central em baixo), manutenção (relatório, capítulo 3) |
 | Arquitetura de dados | O registo e o recibo de deduplicação na mesma transação ACID (ADR-0018, 0020) |
-| Fatores organizacionais | 2 pessoas; prazo de entrega fixo; sem serviços geridos |
+| Fatores organizacionais | Prazo de entrega fixo; sem serviços geridos; operação simples (Docker Compose) |
 | Processo e operação | *Deploy* em Docker Compose; sem orquestrador; CI partilhado (ADR-0002) |
 | Isomorfismo domínio/arquitetura | Os *hosts* estão distribuídos por natureza; o processamento central não |
 
@@ -63,7 +63,7 @@ uma decisão registada:
 | 4. A rede é segura | Chave por *host* (HMAC), TLS no *ingress*, guarda SSRF nas *probes* | 0023, 0016 |
 | 5. A topologia não muda | Instâncias sem estado atrás do nginx; liderança por *job*; endereço do central validado | 0007, 0015 |
 | 6. Há um só administrador | O estado do *buffer* de cada *host* chega ao central (o operador do central vê o que se passa num *host* que não administra); `/health/ready` | 0010 |
-| 7. O custo de transporte é zero | Protocol Buffers em vez de JSON; lotes. **Não foi medido:** é um argumento, não uma medição | 0003 |
+| 7. O custo de transporte é zero | Uma ligação gRPC persistente por agente (sem um *handshake* TLS por pedido); lotes em vez de um pedido por registo; Protocol Buffers em vez de JSON. **Não foi medido:** é um argumento, não uma medição | 0003, 0005 |
 | 8. A rede é homogénea | Contratos `.proto` independentes da linguagem, para agentes (IO1) e SDKs (IO2) | 0003, 0026 |
 
 Os outros desafios que o slide 08 aponta aos sistemas distribuídos:
@@ -111,7 +111,7 @@ O Monitor não é uma linha de produtos. Usa, ainda assim, quatro dos mecanismos
 ## Alternativas consideradas
 | Alternativa | Porque foi rejeitada |
 |---|---|
-| **Microserviços** (ingestão, alertas, *dashboard*, notificações, cada um com a sua base de dados) | O registo, o recibo e a avaliação de alertas partilham uma transação; o slide 08 diz que *"transaction boundaries are an indicator of service granularity"*, e separá-los exigiria uma *saga*. *"MS couldn't exist without DevOps"*, o que uma equipa de 2 não sustenta. Cada fronteira de rede nova traz as 8 falácias. Os limites a 1.000 *hosts* resolvem-se com táticas locais (ADR-0005, 0006, 0013, 0017) |
+| **Microserviços** (ingestão, alertas, *dashboard*, notificações, cada um com a sua base de dados) | O registo, o recibo e a avaliação de alertas partilham uma transação; o slide 08 diz que *"transaction boundaries are an indicator of service granularity"*, e separá-los exigiria uma *saga*. *"MS couldn't exist without DevOps"*: operar N serviços é um custo que nenhum cenário pede. Cada fronteira de rede nova traz as 8 falácias. Os limites a 1.000 *hosts* resolvem-se com táticas locais (ADR-0005, 0006, 0013, 0017), e o plano de evolução para lá disso (E1–E13) cresce por gatilhos sem passar por microserviços |
 | ***Service-based*** já (`ingest`, `web` e `worker` em *deploys* separados, a mesma base de dados) | É o passo seguinte, e o `APP_ROLE` prepara-o. Fica como **E3**, com o gatilho "ingestão e *dashboard* a competir pelo CPU", que as medições não mostram (CPU do central ≤ 16 % em SC4) |
 | ***Event-driven* com *broker*** (Kafka, NATS) entre a API e a base de dados | O *store-and-forward* com recibos já dá *at-least-once* sem duplicados; na topologia *broker*, o tratamento de erros é difícil e não há recuperação da transação (slide 08). Fica como **E1**, com gatilho |
 | **SOA orquestrada** | O slide 08 apresenta-a como o exemplo dos limites da partição técnica levada ao extremo |

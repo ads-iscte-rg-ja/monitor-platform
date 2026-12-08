@@ -2,12 +2,13 @@
 
 * **Estado:** Aceite
 * **Data:** 2026-11-18
+* **Autores:** João Afonso, Rodrigo Gorjão
 * **QA principal:** Modifiability (da infraestrutura de qualidade)
 * **Cenários relacionados:** TE1, MO2
 
 ## Contexto
 O sistema está dividido em repositórios Go (`monitor-central`, `monitor-remote`, `monitor-go-sdk`,
-`monitor-hello-world` e, mais tarde, `monitor-api`) que precisam das **mesmas** verificações de qualidade: formatação, lint com os
+`monitor-hello-world` e, mais tarde, `monitor-api` e `monitor-demo`) que precisam das **mesmas** verificações de qualidade: formatação, lint com os
 mesmos limites, testes com `-race`, vulnerabilidades e SonarQube Cloud. Há também artefactos que não
 pertencem a nenhum repositório, porque dizem respeito ao **sistema inteiro**: testes E2E, testes de carga,
 regras de dependência entre camadas, ADRs e o relatório de ADS.
