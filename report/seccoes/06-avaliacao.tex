@@ -1,0 +1,461 @@
+\section{Avaliação}
+\label{sec:avaliacao}
+
+\subsection{Método}
+\label{sec:metodo}
+
+\paragraph{Ambiente.}
+O ambiente de carga está descrito em código (\texttt{loadtest/compose.yaml}): o central e o PostgreSQL~16 com
+\textbf{2 vCPU e 4~GB cada}, e o Prometheus a recolher métricas a cada 5~s, num AMD Ryzen~7 3700X (16
+\emph{threads}, 31~GB). Cada medição recria o ambiente do zero, sem dados nem \emph{caches} da anterior, com a
+retenção ligada. Cada cenário de carga correu três vezes, e as tabelas dão o mínimo e o máximo das três. As medições
+de carga são de 21/11/2026 e as métricas de código de 02/12/2026; os dados e os \emph{scripts} estão no repositório
+(anexo~\ref{anx:reproducao}).
+
+\paragraph{Agentes simulados.}
+O k6 simula 1\,000 \emph{hosts}, cada um com a sua chave e ligação gRPC, com as regras do agente: estatísticas a
+cada 30~s, erros a cada 10~s, lotes de até 100, \emph{backoff} de 5~s a duplicar até 5~min ($\pm$20\,\%) ou o atraso
+pedido pelo central, se maior. Os erros seguem o perfil da Tabela~\ref{tab:perfil-logs}, atribuído pelo índice do
+\emph{host}. Usa o mesmo \texttt{.proto} que o agente; simular é o que torna possível medir 1\,000 \emph{hosts} numa
+só máquina.
+
+\paragraph{Três fontes, cada uma para o que mede bem.}
+O k6 dá a visão do agente (latência, atraso acrescentado pelo central, lotes perdidos); o Prometheus a do servidor
+(percentis, CPU, memória, \emph{pool} de ligações); a base de dados a integridade (confirmados ao agente contra
+gravados, e duplicados). As contagens vêm do k6 e da base de dados, e não do Prometheus, que perde o que acontece
+antes da primeira recolha.
+
+\paragraph{Os outros níveis de teste.}
+Os cenários de disponibilidade, monitorabilidade e segurança verificam-se nos testes ponta a ponta, de integração e
+unitários da Tabela~\ref{tab:niveis-teste}, e os de manutenção com alterações reais e experiências controladas.
+
+\subsection{Resumo dos cenários}
+\label{sec:resumo-cenarios}
+
+A Tabela~\ref{tab:resumo-cenarios} junta os 23 cenários, com a medida-alvo, o valor medido e o veredicto.
+Cumprem-se 20, e três em parte. \cen{SC3} cumpre a coordenação mas não o débito, pelo limite da base de dados
+(secção~\ref{sec:aval-sc3}). \cen{TE1} cumpre o tempo, mas o lint ainda não bloqueia o \emph{merge}. \cen{IO2} tem
+o contrato e a bateria de conformidade, mas só o SDK de referência em Go passou por ela.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Resumo dos cenários: alvo, valor medido e veredicto}
+  \label{tab:resumo-cenarios}
+  \begin{tabularx}{\linewidth}{lYYc}
+    \toprule
+    Cenário & Medida-alvo & Medido & Cumpre \\
+    \midrule
+    \cen{SC1} & p95 $<$ 300~ms; 0\,\% de erros; CPU $<$ 70\,\% & 4--5~ms; 0\,\%; 3\,\% & \Sim \\
+    \cen{SC2} & \emph{backlog} em $\le$ 15~min; \emph{dashboard} p95 $<$ 1~s; 0 perdas e duplicados & 42--44~s; 44--168~ms; 0 e 0 & \Sim \\
+    \cen{SC3} & débito $\ge$ 1,8× e $\ge$ 2,5×; 0 \emph{jobs} duplicados; troca de líder $\le$ 30~s & 1,01× e 1,03--1,04×; 0; 12~s & \Parc \\
+    \cen{SC4} & \emph{dashboard} p95 $<$ 1~s com 30 dias; ingestão sem degradação com a retenção & 14 a 652~ms; ingestão p95 5 a 7~ms, 0 rejeições & \Sim \\
+    \cen{SC5} & atraso p95 dos outros \emph{hosts} $<$ 5~s & 5~ms & \Sim \\
+    \addlinespace
+    \cen{AV1} & 1~h em baixo: 0 perdas, 0 duplicados & 3\,603 e 3\,604~s (\texttt{main}): 0 e 0 & \Sim \\
+    \cen{AV2} & alerta em $\le$ \emph{timeout} + 60~s com 1\,000 \emph{hosts} & 50,4~s além do limiar & \Sim \\
+    \cen{AV3} & retoma em $\le$ 5~min sem reiniciar & aos 5~min, sem reinício & \Sim \\
+    \cen{AV4} & \emph{buffer} $\le$ limite; só INFO e WARN perdidos, contados & 0,88 de 1~MiB; 0 ERROR e 0 WARN perdidos; 11\,500 INFO contados & \Sim \\
+    \cen{AV5} & morte sem reporte no central em $\le$ 60~s; 1 evento por morte; 0 numa saída limpa & crash 3,5--5,1~s; \texttt{kill} 33,9--36,1~s; 1 por morte; 0 & \Sim \\
+    \addlinespace
+    \cen{MO1} & $\le$ 1 pessoa-dia; $\le$ 3 ficheiros Go e 1 migração & 3 ficheiros Go (1 da métrica) e 1 migração & \Sim \\
+    \cen{MO2} & 1 sítio por repositório; divergência apanhada por teste & 1 por repositório; 2 divergências, 2 apanhadas & \Sim \\
+    \cen{MO3} & 0 alterações em \texttt{services} e \texttt{repositories} & 0 (4 ficheiros, todos em \texttt{frontend/}) & \Sim \\
+    \addlinespace
+    \cen{TE1} & CI em $\le$ 10~min; uma falha bloqueia o \emph{merge} & mediana 89 a 141~s, máximo 401~s; testes e vulnerabilidades bloqueiam, o lint só reporta & \Parc \\
+    \cen{TE2} & cobertura dos \emph{handlers} $\ge$ 60\,\% & 95,6\,\% & \Sim \\
+    \cen{TE3} & lógica temporal sem esperas & 0 \texttt{time.Sleep} nos testes; relógio injetado no central, no remote e no SDK & \Sim \\
+    \addlinespace
+    \cen{MN1} & quarentena visível em $\le$ 1 ciclo & no máximo 6,03~s, para um limite de 7~s & \Sim \\
+    \cen{MN2} & \texttt{/health/ready} falha em $\le$ 2 intervalos & 503 logo após 2 intervalos & \Sim \\
+    \addlinespace
+    \cen{SE1} & chave inválida ou revogada: recusada, nada persistido & recusadas as duas; 0 linhas no central & \Sim \\
+    \cen{SE2} & XSS e \emph{clickjacking} bloqueados & \emph{script} injetado e \texttt{<iframe>} bloqueados & \Sim \\
+    \cen{SE3} & \emph{probe} para \emph{loopback} ou metadados recusada & 14 de 14 endereços recusados & \Sim \\
+    \addlinespace
+    \cen{IO1} & agente noutra linguagem só com o contrato & agente k6 em JavaScript; 0 perdas e 0 duplicados & \Sim \\
+    \cen{IO2} & SDK noutra linguagem só com o contrato do agente & contrato e bateria de 13 regras; só o SDK Go de referência as passa & \Parc \\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip\footnotesize \Sim{} cumpre-se; \Parc{} cumpre-se em parte.
+\end{table}
+
+\subsection{Escalabilidade}
+\label{sec:aval-escala}
+
+\paragraph{Regime normal (\cen{SC1}) e sensibilidade ao perfil.}
+Com 1\,000 \emph{hosts}, a ingestão tem um p95 de 4 a 5~ms, para um limite de 300~ms, com 3\,\% do CPU do central
+(Tabela~\ref{tab:aval-sc1}). Os 122 registos/s medidos coincidem com a estimativa (cerca de 90 logs e 33 estatísticas
+por segundo, secção~\ref{sec:estimativas}). Com duas e cinco vezes mais logs, o p95 fica em 5~ms e o CPU em 4\,\%:
+o custo de um lote não cresce com o número de registos (ADR-0005), e o veredicto não depende de o perfil de logs
+estar certo.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC1}: 1\,000 \emph{hosts} em regime normal, e com 2 e 5 vezes mais logs}
+  \label{tab:aval-sc1}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Medida & Alvo & Normal & ×2 & ×5 \\
+    \midrule
+    p95 da ingestão (agente) & $<$ 300~ms & 4--5~ms & 4--5~ms & 5~ms \\
+    CPU do central, média & $<$ 70\,\% & 3\,\% & 3--4\,\% & 4\,\% \\
+    Atraso p95 (exceto rajada) & $<$ 5~s & 5~ms & 5~ms & 6~ms \\
+    Pedidos não OK & 0\,\% & 0,00\,\% & 0,00\,\% & 0,00\,\% \\
+    Registos confirmados por segundo & --- & 122 & --- & --- \\
+    Duplicados na base de dados & 0 & 0 & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip\footnotesize Mínimo--máximo de 3 execuções. Atraso: do primeiro envio de um lote à confirmação,
+  com as novas tentativas.
+\end{table}
+
+\paragraph{Vizinho ruidoso (\cen{SC5}).}
+Com 1\,\% dos \emph{hosts} a 200 logs/s durante 2~minutos, o atraso p95 dos restantes foi de 5~ms, e o dos
+\emph{hosts} em rajada de 11~ms, sem pedidos recusados. Um \emph{host} em rajada não atrasa os outros, e por isso a
+justiça por \emph{host} não foi implementada (secção~\ref{sec:g-escala}).
+
+\paragraph{Recuperação (\cen{SC2}).}
+Depois de uma hora com o central em baixo, os 1\,000 agentes enviam ao mesmo tempo 441\,000 registos acumulados,
+com o \emph{dashboard} consultado a cada 2~s (Tabela~\ref{tab:aval-sc2}). O \emph{backlog} é absorvido em 42 a 44~s,
+sem perdas nem duplicados, e o \emph{dashboard} responde com p95 de 44 a 168~ms. Cerca de 25\,\% das tentativas são
+recusas intencionais do controlo de admissão, repetidas depois do atraso indicado. Recusar trabalho não atrasa a
+recuperação: com a concorrência limitada, cada lote ocupa a sua ligação pouco tempo, e não há esperas por ligações
+nem \emph{timeouts}.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC2}: recuperação depois de 1~h com o central em baixo}
+  \label{tab:aval-sc2}
+  \begin{tabular}{lrr}
+    \toprule
+    Medida & Alvo & Medido \\
+    \midrule
+    \emph{Hosts} que entregaram todo o \emph{backlog} & todos & 1\,000 de 1\,000 \\
+    Registos do \emph{backlog} entregues & todos & 441\,000 de 441\,000 \\
+    \emph{Backlog} absorvido & $\le$ 15~min & 42--44~s \\
+    p95 do \emph{dashboard} durante a recuperação & $<$ 1~s & 44--168~ms \\
+    Recusas por sobrecarga (repetidas pelo agente) & --- & 24,5--25,0\,\% \\
+    \emph{Timeouts} e outros erros & --- & 0,0\,\% \\
+    Esperas por uma ligação à base de dados & --- & 0 \\
+    Confirmados ao agente / gravados & iguais & 441\,000 / 441\,000 \\
+    Duplicados na base de dados & 0 & 0 \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip\footnotesize Mínimo--máximo de 3 execuções.
+\end{table}
+
+\subsection{Escala horizontal (\cen{SC3})}
+\label{sec:aval-sc3}
+
+Com 1, 2 e 3 instâncias e a mesma carga, acima do regime normal (lotes de 100 erros sem pausa,
+Tabela~\ref{tab:aval-sc3}), a coordenação cumpre-se. Cada \emph{job} teve um só líder, e depois de um
+\texttt{SIGKILL} ao líder outra instância liderava os quatro \emph{jobs} em 12~s (limite de 30~s). O débito
+\textbf{não} cresce: 1,01 e 1,03 a 1,04 vezes o de uma instância, contra os 1,8 e 2,5 pedidos.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC3}: a mesma carga com 1, 2 e 3 instâncias do central}
+  \label{tab:aval-sc3}
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}Xrrr}
+    \toprule
+    Medida & 1 inst. & 2 inst. & 3 inst. \\
+    \midrule
+    Débito face a 1 instância (alvo) & 1× & 1,01× ($\ge$ 1,8×) & 1,03--1,04× ($\ge$ 2,5×) \\
+    Débito no minuto de pico (registos/s) & 22\,073--22\,207 & 22\,489--22\,809 & 23\,015--23\,335 \\
+    p95 da ingestão (servidor) & 99--100~ms & 198--199~ms & 304--312~ms \\
+    Recusas por sobrecarga & 15,6--15,7\,\% & 19,6--19,9\,\% & 21,8--22,0\,\% \\
+    Ligações à base de dados em uso, máx. (soma) & 17 de 25 & 34--35 de 50 & 51 de 75 \\
+    CPU de cada instância, média & 11\,\% & 7\,\% & 5\,\% \\
+    CPU do PostgreSQL, média / máx. & 48--49 / 106--110\,\% & 48--51 / 108--109\,\% & 49--50 / 108--110\,\% \\
+    p95 do \emph{dashboard} & 84--126~ms & 172--188~ms & 174--194~ms \\
+    Cada \emph{job} numa só instância & \Sim & \Sim & \Sim \\
+    Duplicados na base de dados & 0 & 0 & 0 \\
+    \bottomrule
+  \end{tabularx}
+  \par\smallskip\footnotesize Carga: 1\,000 \emph{hosts} a enviar lotes de 100 erros sem pausa, através do nginx,
+  durante 5~min. CPU em percentagem do limite de 2 vCPU de cada contentor. Mínimo--máximo de 3 execuções.
+\end{table}
+
+Cada instância usa 11\,\% ou menos do CPU; o que sobe é a latência, quase na proporção da concorrência admitida (15,
+30 e 45 pedidos). Pela lei de Little, o mesmo débito com o triplo da concorrência e da latência quer dizer espera
+num recurso partilhado. Amostrados os processos do PostgreSQL, 56\,\% executavam, 26\,\% esperavam pelo WAL e
+11\,\% disputavam as mesmas páginas: o limite é o caminho de escrita da base de dados, o \emph{trade-off} que o
+ADR-0018 aceitou.
+
+A base de dados não foi escalada, porque a premissa do cenário, carga acima da capacidade de uma instância, não se
+verifica. Uma instância confirma cerca de 22\,000 registos/s, cerca de 180 vezes o regime normal, e cobre com margem
+os 10\,000 \emph{hosts} do plano de evolução (cerca de 1\,200 registos/s). Réplicas de leitura não aumentam a
+escrita, \emph{sharding} é complexidade que nenhum cenário pede, e desligar a sincronização do WAL poria \cen{AV1} em
+risco, porque o agente apaga o que o central confirma. Fica o gatilho E9 (capítulo~\ref{sec:evolucao}). As várias
+instâncias valem pela disponibilidade: o central não é um ponto único de falha. Os compartimentos do
+\emph{pool} (ADR-0006, ADR-0017) mantêm o \emph{dashboard} abaixo de 200~ms mesmo sob esta carga.
+
+\subsection{Trinta dias de dados (\cen{SC4})}
+\label{sec:sc4}
+
+Sobre 31 dias de histórico sintético (89~M estatísticas, 239~M erros, 143 a 150~GB), com a carga nominal e uma
+consulta do \emph{dashboard} por segundo, as sete consultas medidas ficam entre 14 e 652~ms no p95. A ingestão tem o mesmo p95 que numa base vazia, sem recusas (Tabela~\ref{tab:aval-sc4}). A retenção demora 0,2 a 0,3~s em média e
+remove cerca de 730\,000 registos expirados por hora, 2,6 vezes o que entra, por isso os expirados nunca se acumulam.
+Nenhuma das três condições escritas no ADR-0017 para particionar se verifica (secção~\ref{sec:g-escala}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{SC4}: \emph{dashboard}, ingestão e retenção com 30 dias de dados}
+  \label{tab:aval-sc4}
+  \begin{tabular}{lrr}
+    \toprule
+    Medida & Alvo & Medido \\
+    \midrule
+    p95: resumo (\texttt{/summary}) & $<$ 1~s & 30--33~ms \\
+    p95: página do \emph{dashboard} & $<$ 1~s & 28--32~ms \\
+    p95: métricas de 24~h & $<$ 1~s & 15--166~ms \\
+    p95: métricas de 1 mês & $<$ 1~s & 188--652~ms \\
+    p95: erros (\texttt{/errors}) & $<$ 1~s & 14--17~ms \\
+    p95: erros de um \emph{host} & $<$ 1~s & 24--29~ms \\
+    p95: \emph{hosts} (\texttt{/hosts}) & $<$ 1~s & 59--65~ms \\
+    p95 da ingestão (agente) & $<$ 300~ms & 5--7~ms \\
+    Recusas por sobrecarga & --- & 0\,\% \\
+    Retenção: duração média / p95 & --- & 0,2--0,3~s / 0,5--0,8~s \\
+    Expirados: variação por hora & $\le$ 0 & $-$726\,790 a $-$734\,166 \\
+    Lotes perdidos / duplicados & 0 / 0 & 0 / 0 \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip\footnotesize Duas fases de 10~min com a retenção ativa; mínimo--máximo de 3 execuções.
+\end{table}
+
+\subsection{Disponibilidade e integridade dos dados}
+\label{sec:av1-av4}
+
+\paragraph{\cen{AV1}: o central em baixo, ponta a ponta.}
+O teste ponta a ponta mata o central (\texttt{docker compose kill}) com o balanceador de pé, e a aplicação escreve
+500 logs com o SDK durante a falha. Quando o central volta e o \emph{buffer} esvazia, o teste compara os dois lados
+registo a registo, pelo identificador de origem: tudo o que o agente marcou como entregue tem de estar no central uma
+só vez, e nada a mais (Tabela~\ref{tab:av1}). O tempo até entregar tudo é o do \emph{backoff} do agente: depois de
+uma hora de falhas, a espera entre tentativas está no limite de 5~minutos, e é esse o atraso máximo depois de uma
+falha longa. Os duplicados são impossíveis no central por construção; o que o teste prova é que o agente não cria
+identificadores novos ao repetir um envio e não marca como entregue nada que o central não tenha gravado.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{AV1}: central morto, 500 logs gerados durante a falha (duas execuções locais; a terceira no GitHub, sobre o \texttt{main})}
+  \label{tab:av1}
+  \begin{tabular}{lrrrl}
+    \toprule
+    Medida & 60~s & 1~h & 1~h, \texttt{main} & Alvo \\
+    \midrule
+    Duração real da falha & 63~s & 3\,603~s & 3\,604~s & --- \\
+    Pendentes no regresso (logs / estatísticas) & 500 / 10 & 500 / 599 & 500 / 599 & --- \\
+    Logs entregues / no central & 1\,000 / 1\,000 & 1\,000 / 1\,000 & 1\,000 / 1\,000 & --- \\
+    Estatísticas entregues / no central & 18 / 18 & 634 / 634 & 637 / 637 & --- \\
+    Perdidos & 0 & 0 & 0 & 0 \Sim \\
+    Duplicados & 0 & 0 & 0 & 0 \Sim \\
+    No central sem origem no \emph{buffer} & 0 & 0 & 0 & 0 \Sim \\
+    Pendentes ou em quarentena no fim & 0 & 0 & 0 & 0 \Sim \\
+    Tempo até entregar tudo após o regresso & 36,7~s & 202,0~s & 216,3~s & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{\cen{AV2}: um \emph{host} sem resposta, com 1\,000 \emph{hosts}.}
+Um teste de integração regista 1\,000 \emph{hosts} com \emph{endpoints} num servidor local que anota cada
+\emph{probe}, e metade nunca responde (5~s de \emph{timeout}). Em 3~minutos de \emph{job}, o intervalo máximo entre
+\emph{probes} do mesmo \emph{host} foi de 35,4~s (mediana 30,3~s), abaixo dos 38~s calculados, e o pior atraso até
+ao alerta, além do limiar, de 50,4~s, para um limite de 60~s (Tabela~\ref{tab:aval-av2}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{AV2}: 1\,000 \emph{hosts}, metade sem resposta}
+  \label{tab:aval-av2}
+  \begin{tabular}{lrl}
+    \toprule
+    Medida & Medido & Alvo \\
+    \midrule
+    Intervalo entre \emph{probes} do mesmo \emph{host} (máximo) & 35,4~s & $\le$ 45~s \Sim \\
+    Pior atraso até ao alerta, além do limiar & 50,4~s & $\le$ 60~s \Sim \\
+    Tempo de um \emph{host} em ``desconhecido'' & 0 & 0 \Sim \\
+    Iteração mais longa do \emph{job} & 20,2~s & $<$ 60~s \Sim \\
+    \emph{Probes} por segundo (máximo em simultâneo) & 32,4 (128) & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{\cen{AV3}: retoma sem reinício.}
+Com relógio injetado e um central falso que recusa a chave, a entrega pausa e durante 4~min~59~s não há pedidos;
+corrigida a causa, aos 5~minutos a \emph{probe} envia um registo e a entrega retoma no mesmo ciclo. No processo real,
+dois \texttt{SIGHUP} (chave nova; ficheiro sem chave) deixam o agente vivo, com a chave nova e depois a anterior.
+
+\paragraph{\cen{AV4}: rajada com o central em baixo.}
+Um teste com um \emph{buffer} SQLite real (limite de 1~MiB, rígido de 4~MiB) e o central em baixo corre 12 ciclos
+em que uma aplicação escreve 1\,000 INFO, 50 WARN e 20 ERROR, muito acima de uma rajada real, para forçar descartes
+(Tabela~\ref{tab:av4}). O tamanho fica abaixo do limite depois de cada verificação, nenhum ERROR nem WARN se perde,
+e os INFO descartados são os mais antigos, todos contados. Entre verificações, o \emph{buffer} chegou a 1,36~MiB, um
+excesso exagerado de propósito; com 512~MiB e uma rajada real fica abaixo de 1\,\%.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{\cen{AV4}: \emph{buffer} de 1~MiB, 12 ciclos de rajada com o central em baixo}
+  \label{tab:av4}
+  \begin{tabular}{lrl}
+    \toprule
+    Medida & Valor & Alvo \\
+    \midrule
+    Logs escritos (INFO / WARN / ERROR) & 12\,000 / 600 / 240 & --- \\
+    Tamanho depois de cada ciclo (máximo) & 0,88~MiB & $\le$ 1~MiB \Sim \\
+    ERROR perdidos & 0 de 240 & 0 \Sim \\
+    WARN perdidos & 0 de 600 & só depois dos INFO \Sim \\
+    INFO descartados, contados e persistidos & 11\,500 & todos contados \Sim \\
+    INFO que restam & os 500 mais recentes & mais antigos primeiro \Sim \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{\cen{AV5}: uma aplicação morre sem reportar.}
+No teste ponta a ponta, a aplicação de exemplo morre de duas formas, sem chamar o SDK: um \emph{panic} numa
+\emph{goroutine} e um \texttt{SIGKILL} a si própria. Corre num contentor à parte, por isso o agente não vê o seu PID
+e o \texttt{kill} só se deteta pelo \emph{lease} (3 × 10~s). O \emph{crash} chegou ao central em 3,5 a 5,1~s, como
+PANIC \texttt{app\_crash} com o \emph{stack trace}, e o \texttt{kill} em 33,9 a 36,1~s, como CRITICAL
+\texttt{app\_lost}, em três execuções, com um evento por morte e nenhum das execuções que terminaram com
+\texttt{Close}. Na bateria de conformidade, com o PID visível, as duas mortes detetam-se em 1~s.
+
+\subsection{Manutenção e testabilidade}
+\label{sec:mo1}
+
+\paragraph{\cen{MO1}: uma métrica de alerta nova.}
+A métrica \texttt{buffer\_quarantined} (registos em quarentena num agente) foi acrescentada como um \emph{plug-in}
+(Tabela~\ref{tab:aval-mo1}). Dos três ficheiros Go, só um é da métrica, com 36 linhas; os outros dois mudam em
+qualquer migração. Um teste que compara o registo de métricas com o \texttt{CHECK} da base de dados confirma que a
+migração acompanha a métrica.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{MO1}: o que uma métrica de alerta nova exige}
+  \label{tab:aval-mo1}
+  \begin{tabular}{lcl}
+    \toprule
+    Medida & Medido & Alvo \\
+    \midrule
+    Ficheiros Go com código da métrica & 1 & --- \\
+    Ficheiros Go que registam a migração & 2 & --- \\
+    Ficheiros Go de produção, no total & 3 & $\le$ 3 \Sim \\
+    Migrações & 1 & 1 \Sim \\
+    Modelos HTML alterados & 0 & --- \\
+    Camadas tocadas & 1 & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{\cen{MO2}: uma definição por repositório.}
+Os níveis de log estão escritos uma vez em Go em cada repositório que os usa, e as cópias inevitáveis estão cobertas
+por seis testes de consistência (Tabela~\ref{tab:aval-mo2}). Retirar um nível do \texttt{CHECK} do central e, noutra
+vez, da lista do SDK fez falhar o teste respetivo.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{\cen{MO2}: os níveis de log em cada repositório}
+  \label{tab:aval-mo2}
+  \begin{tabular}{lcl}
+    \toprule
+    Repositório & Listas em Go & Verificada contra \\
+    \midrule
+    central & 1 & \texttt{CHECK} do SQL, \emph{protobuf}, SQL das métricas \\
+    agente & 1 & \texttt{CHECK} do \emph{buffer}, \emph{protobuf} \\
+    SDK & 1 (exportada) & \texttt{enum} do contrato do agente \\
+    hello-world & 0 & usa a do SDK \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{\cen{MO3}: uma mudança de apresentação.}
+Numa experiência controlada, numa cópia descartável do central, fizeram-se duas alterações de apresentação típicas,
+escolhidas antes de ver o código: no \emph{dashboard}, os incidentes abertos em primeiro e os erros críticos de hoje;
+na página de erros, o nível como \emph{badge} colorido e uma coluna para o ambiente. Tocaram quatro ficheiros, todos em
+\texttt{frontend/}, e nenhum Go, e os testes dos \emph{handlers} passaram.
+
+\paragraph{\cen{TE1}--\cen{TE3}: CI, \emph{handlers} e tempo.}
+Nos últimos 20 \emph{runs} de cada repositório, o CI demorou em mediana entre 89~s (\texttt{monitor-api}) e 141~s
+(\texttt{monitor-central}), e no máximo 401~s, para um alvo de 10~minutos. Testes, integração e vulnerabilidades
+bloqueiam o \emph{merge}, e o \emph{quality gate} recusou PR por cobertura do código novo abaixo de 80\,\%; o lint
+ainda só reporta, por isso \cen{TE1} se cumpre em parte. A cobertura unitária dos \emph{handlers} é de 95,6\,\%, em
+testes de 0,2~s sem base de dados (\cen{TE2}). Não há \texttt{time.Sleep} nos testes: o resumo diário testa-se com
+relógio e fuso controlados (antes, às e depois das 9~h, fim do mês, mudança de hora, outro fuso), e os testes do SDK
+avançam um relógio falso, numa \emph{suite} de 2,2~s (\cen{TE3}).
+
+\paragraph{Métricas de código.}
+A Tabela~\ref{tab:aval-codigo} dá as métricas de código de cada repositório. A cobertura do SDK inclui o
+\emph{driver} da bateria de conformidade, uma ferramenta de teste; o pacote do SDK tem 94\,\%. Na amostra de
+\emph{mutation testing}, os serviços do central, os testes unitários matam 87,9\,\% dos mutantes (uma condição, um
+limite ou uma operação trocados).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Métricas de código por repositório}
+  \label{tab:aval-codigo}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Métrica & central & agente & SDK & hello-world \\
+    \midrule
+    \emph{Issues} de lint & 52 & 19 & 0 & 0 \\
+    Violações de camadas & 0 & 0 & 0 & 0 \\
+    Funções com ciclomática $>15$ & 3 & 1 & 0 & 0 \\
+    Funções com cognitiva $>15$ & 6 & 4 & 0 & 0 \\
+    Blocos duplicados & 3 & 0 & 0 & 0 \\
+    Cobertura unitária (\%) & 48,4 & 79,4 & 76,8 & 87,5 \\
+    Cobertura com integração (\%) & 67,7 & --- & --- & --- \\
+    Vulnerabilidades alcançáveis & 0 & 0 & 0 & 0 \\
+    Distância média à sequência principal, $D$ & 0,54 & 0,58 & 0,41 & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Monitorabilidade}
+\label{sec:mn}
+
+\paragraph{\cen{MN1}: quarentena visível no central.}
+No teste ponta a ponta, com um registo pendente corrompido no \emph{buffer}, o central viu a quarentena em 5,85, 0,16
+e 5,82~s, e em 6,03~s no GitHub. O máximo é um ciclo de recolha (6~s no teste, 31~s em produção) mais a observação,
+e o limite do teste é 7~s. No agente, um teste verifica que os lotes de um ciclo levam o mesmo estado, e no central um
+teste de integração confirma que um estado antigo não substitui o recente e que um inválido é ignorado.
+
+\paragraph{\cen{MN2}: um \emph{job} parado.}
+Com relógio controlado, um \emph{job} liderado de 15~s bloqueia: aos 30~s o \texttt{/health/ready} ainda dá 200, um
+segundo depois dá 503 e nomeia o \emph{job}, e o \texttt{/health/live} continua a 200. Os \emph{jobs} de outra
+instância não contam, e a instância volta a estar pronta quando a iteração acaba.
+
+\subsection{Segurança}
+\label{sec:aval-se}
+
+\paragraph{\cen{SE1}: chave inválida ou revogada.}
+O teste ponta a ponta arranca um segundo agente com uma chave inexistente e, depois, com a chave antiga de um
+\emph{host} cuja chave foi regenerada, e a aplicação escreve 10 logs em cada caso. O agente pausa em 0,7~s (1,1~s no
+GitHub); o central não grava nada desses \emph{hosts}, e o revogado nunca aparece como visto. No \emph{buffer}, os
+logs ficam pendentes, sem quarentena, para entregar quando a chave for corrigida.
+
+\paragraph{\cen{SE2} e \cen{SE3}: \emph{browser} e \emph{probes}.}
+Um teste verifica a CSP e os cabeçalhos em todas as respostas, e o das páginas falha com \emph{scripts inline} ou
+vindos de uma CDN. Num \emph{browser} real, as sete páginas carregaram sem violações, um \emph{script} injetado não
+executou e a página dentro de um \texttt{<iframe>} foi bloqueada. A guarda das \emph{probes} é testada com 14
+endereços a recusar (\emph{loopback}, metadados, \emph{link-local}, \emph{multicast}, IPv4 em forma IPv6) e 6 a
+aceitar; num ensaio real, as \emph{probes} para \texttt{127.0.0.1} e para \texttt{localhost} não chegaram ao servidor
+local.
+
+\paragraph{OWASP ASVS 5.0.0, nível 1.}
+Dos 70 requisitos, cumprem-se 42, 25 não se aplicam (não há \emph{upload} de ficheiros, OAuth, \emph{tokens}
+autocontidos, XML nem WebSockets) e 3 falham com o risco aceite e um gatilho no ADR-0016. A avaliação completa está em
+\texttt{docs/seguranca/asvs-n1.md}.
+
+\subsection{Interoperabilidade}
+
+\paragraph{\cen{IO1}: um agente noutra linguagem.}
+O gerador de carga é esse agente: JavaScript para o k6, escrito só a partir do \texttt{.proto} e dos seus comentários,
+com 101 linhas de lógica de agente. Confirmou os 441\,000 registos de \cen{SC2} e os 73\,229 de uma fase de
+\cen{SC4}, todos gravados, sem duplicados. Tem dois limites: a durabilidade local cabe a cada agente, e foi escrito
+pela mesma equipa que escreveu o contrato.
+
+\paragraph{\cen{IO2}: um SDK noutra linguagem.}
+A bateria de conformidade tem 13 regras: o registo, a gravação fiel, a ordem, a recusa do que é inválido, o
+\texttt{Close}, o agente a reiniciar, em baixo no arranque ou parado mais de três \emph{leases}, a fila cheia, o
+\emph{lease}, o \emph{crash}, a saída sem \texttt{Close} e a entrega da fila no \texttt{Close}. O SDK Go passa as
+13, localmente e todas as noites no GitHub; com o agente a reiniciar, a fila foi entregue 0,6~s depois de ele voltar,
+uma vez e pela ordem. O cenário cumpre-se em parte: ainda não há um SDK noutra linguagem, e a bateria ainda não foi
+usada por uma equipa que não a escreveu.

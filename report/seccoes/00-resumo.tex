@@ -1,26 +1,23 @@
 \begin{abstract}
-O Monitor é um sistema de monitorização de máquinas e aplicações: um agente em cada máquina recolhe métricas
-e erros, guarda-os localmente e entrega-os a um servidor central, que avalia alertas e os mostra num
-\emph{dashboard}. O sistema funcionava, mas a arquitetura estava implícita no código e não se sabia quanto
-aguentava. Este trabalho torna-a explícita e melhora-a de forma orientada a atributos de qualidade: 23 cenários
-com medidas verificáveis (escalabilidade para 1\,000 \emph{hosts}, disponibilidade, manutenção, testabilidade,
-monitorabilidade, segurança e interoperabilidade), 20 decisões tomadas com o ADD e três depois da última iteração,
-fundamentadas em táticas e registadas em 26 ADR, e cada iteração medida antes e depois, com métricas de código e
-testes de carga reprodutíveis.
+O Monitor é um sistema de monitorização de máquinas e aplicações. Em cada máquina, um agente recolhe métricas,
+recebe os erros das aplicações por uma API local e guarda tudo num \emph{buffer}; um servidor central recebe os
+dados, avalia alertas e mostra-os num \emph{dashboard}. Este relatório descreve a arquitetura do sistema a partir
+dos atributos de qualidade que a equipa privilegia: escalabilidade para 1\,000 \emph{hosts}, manutenção a baixo
+custo, disponibilidade sem perda de dados, testabilidade, monitorabilidade, segurança e interoperabilidade.
 
-As medições mudaram o desenho. A \emph{baseline} mostrou que, depois de uma hora de indisponibilidade do
-central, o \emph{dashboard} ficava inutilizável (p95 de pelo menos 10~s); com escritas em lote e controlo de
-admissão, o p95 desceu para menos de 170~ms e o \emph{backlog} de 441\,000 registos passou a ser absorvido em 42 a 44~s, sem
-perdas nem duplicados. Com 30 dias de dados, o \emph{dashboard} chegava a 74~s no p95 e parava a ingestão;
-a causa eram consultas sem limite, e não o volume, e a correção (consultas de custo limitado e um
-\emph{bulkhead}) dispensou o particionamento que o plano previa. A medição refutou também o risco de vizinhos
-ruidosos e mostrou que, com várias instâncias do central, o limite passou para a base de dados: o relatório
-regista o resultado e o gatilho para a escalar, em vez de ajustar o alvo. Depois das iterações, o agente passou a
-reportar as aplicações que morrem sem o dizer, e as aplicações passaram a falar com ele por uma API local, com uma
-bateria de conformidade para SDKs noutras linguagens. No fim, 22 dos 23 cenários cumprem-se, as vulnerabilidades
-alcançáveis passaram de 91 para 0 e as \emph{issues} de lint de 100 para 71.
+Os atributos concretizam-se em 23 cenários com medidas verificáveis. Cada mecanismo que os garante está ligado à
+tática que o justifica, ao \emph{trade-off} que aceita e a um registo de decisão (ADR). O agente é um
+\emph{pipeline} com \emph{store-and-forward}; o central é um monólito em camadas, replicável sobre uma base de dados
+PostgreSQL, com os alertas organizados como um microkernel; os contratos entre componentes são Protocol Buffers
+versionados.
+
+Com 1\,000 \emph{hosts} simulados, a ingestão normal tem um p95 de 5~ms. Uma hora de dados acumulados durante uma
+falha do central (441\,000 registos) é absorvida em menos de um minuto, sem perdas nem duplicados, e o
+\emph{dashboard} responde abaixo de 1~s com 30 dias de dados. Cumprem-se 20 dos 23 cenários, e três em parte: a
+escala horizontal está limitada pela escrita na base de dados; no CI, o lint só reporta; e, para um SDK noutra
+linguagem, há o contrato e a bateria de conformidade, mas só o SDK em Go passou por ela.
 
 \medskip
-\noindent\textbf{Palavras-chave:} arquitetura de software, atributos de qualidade, escalabilidade,
-métricas de qualidade, táticas arquiteturais, ADR.
+\noindent\textbf{Palavras-chave:} arquitetura de software, atributos de qualidade, escalabilidade, táticas
+arquiteturais, ADR.
 \end{abstract}

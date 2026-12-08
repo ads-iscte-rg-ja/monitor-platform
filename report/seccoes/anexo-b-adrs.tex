@@ -3,7 +3,7 @@
 
 Cada decisão está registada num ADR em \texttt{docs/adr/} do repositório \texttt{monitor-platform}, com
 o contexto e a evidência, a decisão, a teoria que a fundamenta, as alternativas rejeitadas, as
-consequências e a forma de verificação (secção~\ref{sec:enquadramento}). A Tabela~\ref{tab:adrs} lista os
+consequências e a forma de verificação (secção~\ref{sec:processo}). A Tabela~\ref{tab:adrs} lista os
 ADR; o texto completo de cada um está em \url{\Repositorio/tree/main/docs/adr}.
 
 \begin{table}[htbp]
@@ -31,20 +31,17 @@ ADR; o texto completo de cada um está em \url{\Repositorio/tree/main/docs/adr}.
     0015 & Uma fonte única por repositório para os níveis de log e o endereço do central & Aceite & Modifiability \\
     0016 & Endurecimento por \emph{checklist} (ASVS 5.0 N1): cabeçalhos, CSP, Tailwind local e guarda SSRF & Aceite & Security \\
     0017 & Com 30 dias de dados, consultas do \emph{dashboard} com custo limitado e um \emph{bulkhead} no \emph{pool}; particionar só se a retenção o exigir & Aceite & Scalability, Performance \\
-    0018 & PostgreSQL como base de dados única do central, para a telemetria e para o resto & Aceite (retroativo) & Scalability, Availability, Modifiability \\
-    0019 & Estilo arquitetural: agentes \emph{store-and-forward} e um central monolítico em camadas, replicado sobre uma base de dados partilhada & Aceite (retroativo) & todos \\
-    0020 & \emph{Store-and-forward} em SQLite no remote, com entrega \emph{at-least-once} e recibos de deduplicação no central & Aceite (retroativo) & Availability \\
-    0021 & O SDK escreve diretamente no \emph{buffer} SQLite do remote, cujo esquema pertence ao remote & Substituído pelo 0026 & Availability, Modifiability \\
-    0022 & \emph{Outbox} transacional para os emails dos alertas & Aceite (retroativo) & Availability \\
-    0023 & Chaves dos \emph{hosts} aleatórias de 256 bits, guardadas como \emph{digest} HMAC-SHA256 & Aceite (retroativo) & Security, Performance \\
+    0018 & PostgreSQL como base de dados única do central, para a telemetria e para o resto & Aceite & Scalability, Availability, Modifiability \\
+    0019 & Estilo arquitetural: agentes \emph{store-and-forward} e um central monolítico em camadas, replicado sobre uma base de dados partilhada & Aceite & todos \\
+    0020 & \emph{Store-and-forward} em SQLite no remote, com entrega \emph{at-least-once} e recibos de deduplicação no central & Aceite & Availability \\
+    0022 & \emph{Outbox} transacional para os emails dos alertas & Aceite & Availability \\
+    0023 & Chaves dos \emph{hosts} aleatórias de 256 bits, guardadas como \emph{digest} HMAC-SHA256 & Aceite & Security, Performance \\
     0024 & Deteção de falhas das aplicações no remote: \emph{crash output} do \emph{runtime} e \emph{lease} por instância & Aceite & Availability, Monitorability \\
     0025 & O SDK como fachada estável: uma API sem transporte, e o remote como único juiz de um registo & Aceite & Modifiability, Availability \\
-    0026 & Os SDKs falam com o remote por uma API gRPC local; o \emph{buffer} SQLite passa a ser interno ao remote & Aceite & Interoperability, Modifiability \\
+    0026 & Os SDKs falam com o remote por uma API gRPC local; o \emph{buffer} SQLite é interno ao remote & Aceite & Interoperability, Modifiability \\
     \bottomrule
   \end{tabularx}
 \end{table}
 
-Os ADR marcados como retroativos registam decisões que já estavam no código quando o trabalho começou, com a
-justificação e a evidência que as medições entretanto deram (ADR-0001). Os três últimos foram tomados depois da
-última iteração, e aceites com a implementação e a medição. O ADR-0021 mantém-se
-no registo, com o estado atualizado, porque uma decisão que muda dá origem a um ADR novo (ADR-0001).
+A tabela lista os ADR em vigor. Uma decisão que muda dá origem a um ADR novo, e o anterior fica no repositório,
+marcado como substituído.

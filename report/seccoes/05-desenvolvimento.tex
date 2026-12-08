@@ -1,0 +1,198 @@
+\section{Qualidade no desenvolvimento}
+\label{sec:desenvolvimento}
+
+Os atributos de desenvolvimento (manutenção e testabilidade) não se veem com o sistema a correr. Garantem-se com
+métricas de código, um \emph{pipeline} de CI comum aos repositórios e um processo em que cada decisão fica registada e
+verificada.
+
+\subsection{Métricas}
+\label{sec:gqm}
+
+Cada métrica foi escolhida por \emph{Goal--Question--Metric}~\cite{basili1994}: só entra se responder a uma pergunta
+que concretiza um atributo (Tabela~\ref{tab:gqm}). As de execução são as medidas dos cenários; as de código são
+\emph{proxies} da manutenção e da testabilidade. Uma métrica com um limite objetivo para cada alteração é um
+\emph{gate}; as outras acompanham-se como tendência, como o acoplamento, que não tem um valor certo. Os \emph{gates} dos
+testes e das vulnerabilidades bloqueiam o \emph{merge}; os do lint, por agora, só reportam (secção~\ref{sec:pipeline}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Métricas derivadas por GQM}
+  \label{tab:gqm}
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}Xll>{\raggedright\arraybackslash}p{0.16\linewidth}}
+    \toprule
+    Pergunta & Métrica & Limite & Uso & Ferramenta \\
+    \midrule
+    \multicolumn{5}{l}{\textit{Modifiability}} \\
+    As funções são fáceis de compreender? & Complexidade cognitiva por função & $\le 15$ & \emph{gate} & gocognit \\
+    Há funções com caminhos a mais para testar? & Complexidade ciclomática por função & $\le 15$ & \emph{gate} & gocyclo \\
+    Uma mudança repete-se em vários sítios? & \% de linhas duplicadas & $\le 3\,\%$ & \emph{gate} & dupl, SonarQube Cloud \\
+    As camadas são respeitadas? & Violações de dependência entre camadas & 0 & \emph{gate} & depguard \\
+    O acoplamento está a crescer? & Ca, Ce, I, A e D por pacote~\cite{martin2002} & --- & tendência & codemetrics \\
+    \midrule
+    \multicolumn{5}{l}{\textit{Testability}} \\
+    O código novo está testado? & Cobertura do código novo & $\ge 80\,\%$ & \emph{gate} & go test, SonarQube Cloud \\
+    O sistema está testado? & Cobertura global (unitária e com integração) & --- & tendência & go test \\
+    Os testes detetam faltas? & \emph{Mutation score} (amostra) & --- & tendência & gremlins \\
+    \midrule
+    \multicolumn{5}{l}{\textit{Reliability}} \\
+    Há defeitos detetáveis sem executar? & \emph{Issues} de errcheck, govet, staticcheck & 0 novos & \emph{gate} & golangci-lint \\
+    Há acessos concorrentes inseguros? & \emph{Data races} nos testes & 0 & \emph{gate} & go test -race \\
+    \midrule
+    \multicolumn{5}{l}{\textit{Security}} \\
+    Há vulnerabilidades conhecidas alcançáveis? & Vulnerabilidades no grafo de chamadas & 0 & \emph{gate} & govulncheck \\
+    Há padrões de código inseguros? & \emph{Issues} gosec por triar & 0 & \emph{gate} & gosec, SonarQube Cloud \\
+    \midrule
+    \multicolumn{5}{l}{\textit{Scalability, Availability}} \\
+    Quanto aguenta o sistema? & Débito, p95/p99, \% de rejeições e erros, atraso de ingestão & cenários & tendência & k6, Prometheus \\
+    Perdem-se ou duplicam-se dados? & Enviados vs.\ recebidos; duplicados & 0 / 0 & tendência & teste E2E \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Limites.}
+McCabe recomenda complexidade ciclomática até 10~\cite{mccabe1976}, mas em Go cada \texttt{if err != nil} soma um
+caminho, por isso o limite é 15. A complexidade cognitiva~\cite{campbell2018} é a principal, porque não penaliza o
+tratamento de erros linear, e o seu limite é o do SonarQube Cloud, para as análises local e remota concordarem. A
+cobertura mede o que foi executado e não o que foi verificado; o \emph{mutation score} aproxima melhor a
+probabilidade de um teste revelar uma falta, mas é lento, e mede-se numa amostra (os serviços do central). O
+\emph{technical debt ratio} do SonarQube ficou de fora: para Go dá 0\,\% mesmo com funções de complexidade cognitiva
+46, porque mede quantas regras existem para a linguagem, e não o código.
+
+\subsection{Ferramentas}
+
+Três critérios pesaram em cada escolha (Tabela~\ref{tab:ferramentas}): medir o mesmo no portátil e no CI, custo de
+operação nulo para duas pessoas, e resultados exportáveis para este relatório. As versões estão fixadas no
+\emph{pipeline}, no \emph{script} local e na diretiva \texttt{toolchain} de cada \texttt{go.mod}: uma versão nova
+de uma ferramenta pode mudar as contagens sem o código mudar.
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Ferramentas escolhidas e alternativas rejeitadas}
+  \label{tab:ferramentas}
+  \begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}p{0.17\linewidth}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+    \toprule
+    Necessidade & Escolha & Porquê & Rejeitadas \\
+    \midrule
+    Lint e métricas de código & golangci-lint v2.15.0 & Agrega os \emph{linters} da Tabela~\ref{tab:gqm} num só passo, com uma configuração única para os cinco repositórios de código, igual no portátil e no CI & Cada \emph{linter} isolado: mais configuração e resultados inconsistentes \\
+    Acoplamento e complexidade de todas as funções & codemetrics (própria, ${\sim}250$ linhas, só biblioteca padrão) & Ca, Ce, I, A e D por pacote e a ciclomática de \emph{todas} as funções, em CSV para as tabelas & Não há ferramenta Go mantida para as métricas de Martin; o golangci-lint só reporta as funções acima do limite \\
+    Segunda opinião, histórico, PR & SonarQube Cloud & Motor e regras diferentes do lint; analisa SQL, JavaScript e HTML; \emph{quality gate} no código novo; histórico público & SonarQube \emph{self-hosted}: mais um serviço a manter \\
+    Vulnerabilidades & govulncheck v1.10.0 + Dependabot & Base oficial do Go; só reporta o que é alcançável no grafo de chamadas. O Dependabot propõe as atualizações & Só alertas do Dependabot: reportam tudo o que está no \texttt{go.mod}, mesmo o inalcançável \\
+    Testes de carga & k6 & Cenários em código, \emph{thresholds} (p95, \% de erros) que decidem o resultado, imagem Docker & JMeter: cenários em XML/GUI. Locust: \emph{thresholds} não nativos. vegeta: só taxa constante \\
+    Métricas de execução & Prometheus (\texttt{/metrics}) + Grafana opcional & Formato padrão; histogramas dão p95/p99; custo nulo quando ninguém lê & Só logs: não dão percentis. OpenTelemetry completo: mais peças do que o necessário (evolução E6) \\
+    \emph{Mutation testing} & gremlins & Funciona com módulos Go atuais e \texttt{go test} & Mutação manual: não escala \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{\emph{Pipeline} de integração contínua}
+\label{sec:pipeline}
+
+Os cinco repositórios de código precisam das mesmas verificações e dos mesmos limites. Em vez de cópias que
+divergiriam, o \emph{pipeline} é um \emph{workflow} reutilizável no \texttt{monitor-platform}, que cada repositório
+invoca com cerca de vinte linhas (ADR-0002). A configuração de lint também é única e inclui as regras de camadas de
+todos os componentes, o que torna \emph{Restrict Dependencies} uma verificação e não uma convenção
+(Tabela~\ref{tab:pipeline}).
+
+\begin{table}[htbp]
+  \centering\small
+  \caption{Fases do \emph{pipeline} e atributo de qualidade que cada uma protege}
+  \label{tab:pipeline}
+  \begin{tabularx}{\linewidth}{l>{\raggedright\arraybackslash}Xl}
+    \toprule
+    Fase & O que verifica & QA \\
+    \midrule
+    Higiene & formatação (\texttt{gofmt}); \texttt{go.mod} arrumado e íntegro & Modifiability \\
+    Lint & golangci-lint com configuração única: complexidade, duplicação, camadas, erros ignorados, \texttt{gosec} & Modifiability, Reliability \\
+    Testes unitários & \texttt{go test -race}, com cobertura & Testability, Reliability \\
+    Integração & testes contra PostgreSQL~16 real (central) & Testability \\
+    Vulnerabilidades & govulncheck: só o que é alcançável no grafo de chamadas & Security \\
+    SonarQube Cloud & análise própria, importação do lint e da cobertura, \emph{quality gate} no código novo & todos (segunda opinião) \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{O que bloqueia um \emph{merge}.}
+O \texttt{main} de cada repositório só aceita \emph{pull requests}, com as verificações de higiene, testes,
+integração e vulnerabilidades verdes. O lint corre em todos os PR e conta só as \emph{issues} novas
+(\texttt{only-new-issues}), mas hoje reporta sem bloquear (\texttt{lint-blocking: false}). O \emph{quality gate} do
+SonarQube Cloud exige, no código novo, cobertura de pelo menos 80\,\%, duplicação até 3\,\% e classificação A em
+fiabilidade e segurança. Medir o código novo, e não o total, deixa a qualidade subir à medida que o código é tocado,
+sem um \emph{gate} absoluto que falharia por código que ninguém está a mudar.
+
+\paragraph{\emph{Trade-off}: acoplamento à plataforma.}
+Um erro no \emph{workflow} partilhado partiria os cinco repositórios de uma vez. Por isso os repositórios usam uma
+versão do \emph{workflow} (a \emph{tag} \texttt{v1}), que só avança depois de validada; uma correção ao
+\emph{pipeline} chega a todos ao mover a \emph{tag}.
+
+\paragraph{Um \emph{gate} para os contratos.}
+O \texttt{monitor-api} acrescenta \texttt{buf lint}, \texttt{buf breaking} contra o ramo de destino e a verificação
+de que o código gerado corresponde ao \texttt{.proto}: uma divergência no protocolo é um erro de CI. Os testes lentos,
+o ponta a ponta e a bateria de conformidade, correm todas as noites sobre o \texttt{main} de todos os repositórios.
+
+\subsection{Decisões e processo}
+\label{sec:processo}
+
+Cada decisão de arquitetura fica num ADR antes do código (ADR-0001), com o contexto, a teoria que a fundamenta, as
+alternativas rejeitadas, as consequências e a forma de verificação. Os ADR vivem no \texttt{monitor-platform},
+porque dizem respeito ao sistema inteiro (ADR-0002), e nunca se reescrevem: uma decisão que muda dá um ADR novo, que
+substitui o anterior.
+
+O processo é iterativo, à medida de duas pessoas (Figura~\ref{fig:processo}). Cada ciclo tem um objetivo, uma ou duas
+decisões e os cenários que as provam; o \emph{backlog} é ordenado pela \emph{utility tree}; e a revisão de cada ciclo
+é uma medição, que decide o que se segue. Uma definição de feito comum vale para todos os itens: ADR antes do código,
+as verificações do CI corridas localmente, cobertura do código novo de pelo menos 80\,\%, prova do cenário em
+\texttt{docs/metrics/}, relatório atualizado e PR com o CI verde. O trabalho organiza-se num quadro do GitHub
+Projects (\url{\Quadro}), com um ramo por item.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      lane/.style={draw=cinza},
+      lanelbl/.style={draw=cinza, fill=fundotab, font=\scriptsize\bfseries},
+      g/.style={font=\scriptsize, inner sep=1pt},
+      bpmntask/.append style={text width=17mm, minimum width=18mm}]
+    % raias
+    \draw[lane] (0,1.35) rectangle (16,-1.2);
+    \draw[lane] (0,-1.2) rectangle (16,-3.6);
+    \fill[fundotab] (0,1.35) rectangle (0.6,-3.6);
+    \draw[cinza] (0,1.35) rectangle (0.6,-3.6) (0,-1.2) -- (0.6,-1.2);
+    \node[rotate=90, font=\scriptsize\bfseries] at (0.3,0) {Equipa};
+    \node[rotate=90, font=\scriptsize\bfseries, align=center] at (0.3,-2.4) {GitHub};
+    % equipa
+    \node[bpmnstart] (s) at (1.1,0) {};
+    \node[bpmntask] (t1) at (2.5,0) {Item do quadro; escrever o ADR};
+    \node[bpmntask] (t2) at (4.6,0) {Implementar, testar e verificar localmente};
+    \node[bpmntask] (t3) at (6.7,0) {Abrir o PR (ramo \texttt{feature/})};
+    \node[bpmntask] (t7) at (10.3,0) {Medir: \texttt{medir.py}, k6, E2E};
+    \node[bpmngw, label={[g, align=center]below:cumpre o\\cenário?}] (g2) at (12.6,0) {$\times$};
+    \node[bpmntask] (t8) at (14.2,0) {Relatório e quadro atualizados};
+    \node[bpmnend] (e) at (15.6,0) {};
+    % github
+    \node[bpmnstart, double] (sT) at (1.1,-2.4) {};
+    \draw[iscte] (sT.center) -- ++(0,0.17) (sT.center) -- ++(0.12,0);
+    \node[bpmntask] (n1) at (2.5,-2.4) {E2E e conformidade noturnos};
+    \node[bpmnend] (eT) at (3.85,-2.4) {};
+    \node[bpmntask] (t4) at (6.7,-2.4) {CI e \emph{quality gate} do Sonar};
+    \node[bpmngw, label={[g]above:CI verde?}] (g1) at (8.4,-2.4) {$\times$};
+    \node[bpmntask] (t5) at (10.3,-2.4) {\emph{Merge} no \texttt{main}};
+    % fluxos
+    \draw[bpmnflow] (s) -- (t1);
+    \draw[bpmnflow] (t1) -- (t2);
+    \draw[bpmnflow] (t2) -- (t3);
+    \draw[bpmnflow] (t3) -- (t4);
+    \draw[bpmnflow] (t4) -- (g1);
+    \draw[bpmnflow] (g1) -- node[g, below] {sim} (t5);
+    \draw[bpmnflow] (g1.south) -- ++(0,-0.35) -| node[g, pos=0.25, below] {não} (t2.south);
+    \draw[bpmnflow] (t5) -- (t7);
+    \draw[bpmnflow] (t7) -- (g2);
+    \draw[bpmnflow] (g2) -- node[g, above] {sim} (t8);
+    \draw[bpmnflow] (g2.north) -- (12.6,0.95) -- node[g, above, pos=0.5] {não: nova hipótese} (2.5,0.95) -- (t1.north);
+    \draw[bpmnflow] (t8) -- (e);
+    \draw[bpmnflow] (sT) -- (n1);
+    \draw[bpmnflow] (n1) -- (eT);
+  \end{tikzpicture}
+  \caption{Processo de cada ciclo, em BPMN: duas raias (a equipa e o GitHub), eventos de início (o temporizador
+dos testes noturnos) e de fim, e portas exclusivas. O ciclo exterior é o \emph{generate and test} do ADD; o interior, o
+CI como porta do \texttt{main}.}
+  \label{fig:processo}
+\end{figure}
