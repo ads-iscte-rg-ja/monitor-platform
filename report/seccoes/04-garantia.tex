@@ -234,8 +234,9 @@ assumida.
 \paragraph{O agente parado.}
 Com o agente parado ou a reiniciar, o SDK guarda os registos numa fila limitada em memória e entrega-os pela ordem
 quando ele volta; com a fila cheia, descarta primeiro o menos grave, como o \emph{buffer}. É o \emph{trade-off} da
-API local (ADR-0026): um registo feito com o agente parado perde-se se a aplicação morrer antes de ele voltar. O
-agente reinicia em segundos, e as perdas são contadas e reportadas no \texttt{Close}.
+API local (ADR-0026): um registo feito com o agente parado perde-se se a aplicação morrer antes de ele voltar. A
+janela é curta, porque o agente reinicia em segundos, e cada registo descartado com a fila cheia é contado
+(\texttt{Stats} e \texttt{OnError}).
 
 \subsection{Manutenção}
 \label{sec:g-manutencao}

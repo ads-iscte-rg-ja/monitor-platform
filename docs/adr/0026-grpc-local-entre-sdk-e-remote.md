@@ -101,8 +101,10 @@ desempenho de registar um erro tem de continuar desprezável para a aplicação.
 * **Negativas / *trade-offs*:**
   * **Durabilidade com o remote em baixo.** Antes, um registo feito com o remote parado ficava no disco. Agora
     fica na memória da aplicação: se ela morrer antes de o remote voltar, perde-se. Mitigação: o remote é um
-    agente local que reinicia em segundos; a fila é entregue em ~0,6 s depois de ele voltar (C6); as perdas são
-    contadas (`Stats`) e o `Close` reporta-as. Gatilho para reavaliar: ver alternativa "híbrido".
+    agente local que reinicia em segundos; a fila é entregue em ~0,6 s depois de ele voltar (C6); os descartes
+    com a fila cheia são contados (`Stats`, `OnError`), e o `Close` diz quantos registos ficaram por entregar. O
+    que estava na fila de uma aplicação que morre não é reportado. Gatilho para reavaliar: ver alternativa
+    "híbrido".
   * **Um processo a mais no caminho.** Registar um erro passa a ser uma chamada local (socket Unix e um
     `fsync`), em vez de uma escrita direta. Na prática, o custo é o mesmo `fsync` de antes; a chamada local
     acrescenta décimas de milissegundo.
