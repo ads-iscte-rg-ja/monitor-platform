@@ -11,6 +11,7 @@ ou uma equipa pequena com dezenas a milhares de \emph{hosts}.
 O sistema está escrito em Go e dividido em sete repositórios públicos, na organização \url{\Organizacao}
 (Tabela~\ref{tab:repositorios}). O ponto de entrada é o \repo{monitor-platform}, que reúne os ADR, as
 medições e este relatório; o seu README explica como arrancar o sistema completo e testá-lo à mão.
+Todos fazem parte do produto, exceto o \repo{monitor-demo}, que foi criado apenas para a demonstração ao vivo.
 
 \begin{table}[htbp]
   \centering\small
@@ -25,7 +26,7 @@ medições e este relatório; o seu README explica como arrancar o sistema compl
     \repo{monitor-go-sdk} & biblioteca com que as aplicações Go reportam erros ao agente do seu \emph{host} \\
     \repo{monitor-api} & contratos gRPC versionados: a ingestão (agente $\rightarrow$ central) e a API local (SDK $\rightarrow$ agente) \\
     \repo{monitor-hello-world} & aplicação de exemplo, usada nos testes ponta a ponta \\
-    \repo{monitor-demo} & demonstração ao vivo: uma aplicação web monitorizada, com o agente e o central em Docker \\
+    \repo{monitor-demo} & fora do produto, só para a demonstração ao vivo: uma aplicação web monitorizada, com o agente e o central em Docker \\
     \repo{monitor-platform} & CI partilhado, testes de carga e ponta a ponta, bateria de conformidade, ADR e este relatório \\
     \bottomrule
   \end{tabularx}
@@ -57,8 +58,8 @@ justificadas, quase sempre por estimativas \emph{back-of-the-envelope} (secção
 
 \subsection{Método e estrutura do relatório}
 
-A arquitetura foi desenhada com o \emph{Attribute-Driven Design} (ADD)~\cite{bass2012}, como na unidade
-curricular~\cite{bastofernandes2026}. Dos objetivos saem os atributos de qualidade, priorizados, e de cada atributo
+A arquitetura foi desenhada com o \emph{Attribute-Driven Design} (ADD)~\cite{bass2012}.
+Dos objetivos saem os atributos de qualidade, priorizados, e de cada atributo
 saem cenários com uma medida. Cada mecanismo do sistema é uma tática escolhida para um cenário, com os
 \emph{trade-offs} decididos de forma explícita. Cada decisão está registada num \emph{Architecture Decision Record}
 (ADR)~\cite{nygard2011}, com o contexto, as alternativas rejeitadas e a forma de verificação; os ADR estão no
