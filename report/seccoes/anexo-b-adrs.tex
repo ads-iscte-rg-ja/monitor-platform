@@ -34,6 +34,7 @@ ADR; o texto completo de cada um está em \url{\Repositorio/tree/main/docs/adr}.
     0018 & PostgreSQL como base de dados única do central, para a telemetria e para o resto & Aceite & Scalability, Availability, Modifiability \\
     0019 & Estilo arquitetural: agentes \emph{store-and-forward} e um central monolítico em camadas, replicado sobre uma base de dados partilhada & Aceite & todos \\
     0020 & \emph{Store-and-forward} em SQLite no remote, com entrega \emph{at-least-once} e recibos de deduplicação no central & Aceite & Availability \\
+    0021 & O SDK escreve diretamente no \emph{buffer} SQLite do remote, cujo esquema pertence ao remote & Substituído (0026) & Availability, Modifiability \\
     0022 & \emph{Outbox} transacional para os emails dos alertas & Aceite & Availability \\
     0023 & Chaves dos \emph{hosts} aleatórias de 256 bits, guardadas como \emph{digest} HMAC-SHA256 & Aceite & Security, Performance \\
     0024 & Deteção de falhas das aplicações no remote: \emph{crash output} do \emph{runtime} e \emph{lease} por instância & Aceite & Availability, Monitorability \\
@@ -43,5 +44,5 @@ ADR; o texto completo de cada um está em \url{\Repositorio/tree/main/docs/adr}.
   \end{tabularx}
 \end{table}
 
-A tabela lista os ADR em vigor. Uma decisão que muda dá origem a um ADR novo, e o anterior fica no repositório,
-marcado como substituído.
+A tabela lista todos os ADR. Uma decisão que muda dá origem a um ADR novo, e o anterior fica no repositório,
+marcado como substituído (é o caso do 0021).
